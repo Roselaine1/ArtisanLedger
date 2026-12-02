@@ -58,7 +58,9 @@ end
 
 function Shop:IsEmpty()
     local d = data()
-    return next(d.recipes) == nil and next(d.items) == nil
+    if next(d.recipes) ~= nil or next(d.items) ~= nil then return false end
+    for _, items in pairs(d.external or {}) do if next(items) ~= nil then return false end end
+    return true
 end
 
 function Shop:RecipeCrafts(recipeID) return data().recipes[recipeID] end
@@ -78,6 +80,10 @@ function Shop:Needs()
         for _, r in ipairs(rec and rec.r or {}) do add(r.id, r.q * crafts, (rec.n or "?") .. " x" .. crafts) end
     end
     for id, qty in pairs(d.items) do add(id, qty, "added by you") end
+    -- lines other addons keep in stock (StealthCombatUI restock), labelled with their name
+    for source, items in pairs(d.external or {}) do
+        for id, qty in pairs(items) do add(id, qty, source) end
+    end
     local list, total, toBuy = {}, 0, 0
     for _, id in ipairs(order) do
         local have = ns.Bank:Have(id)

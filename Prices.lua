@@ -189,6 +189,7 @@ local function recordAH(itemID, unit, n)
     if isPoison(itemID) then return end
     ns.db.prices.ah[itemID] = { unit = math.floor(unit), t = time(), n = n or 1 }
     recordHistory(itemID, unit)
+    if ArtisanLedgerAPI then ArtisanLedgerAPI.PricesChanged() end
 end
 
 -- Searches done in the normal AH window: commodities.
@@ -286,6 +287,7 @@ local function processScan()
         Prices.scanStatus = ("Scanned %d auctions, %d items priced."):format(total, items)
         ns.Print(Prices.scanStatus)
         ns.UI:Refresh()
+        if ArtisanLedgerAPI then ArtisanLedgerAPI.PricesChanged() end
     end
 
     local function step()
@@ -350,6 +352,7 @@ local function scanMerchant()
             ns.db.prices.vendor[itemID] = { unit = price / math.max(stack or 1, 1), t = now }
         end
     end
+    if n > 0 and ArtisanLedgerAPI then ArtisanLedgerAPI.PricesChanged() end
 end
 
 ns.On("MERCHANT_SHOW", function() C_Timer.After(0.2, scanMerchant) end)

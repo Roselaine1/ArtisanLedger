@@ -10,6 +10,8 @@ G.CATEGORIES = {
     { key = "mail", label = "Mail (other)" },
     { key = "trainer", label = "Trainers" },
     { key = "loot", label = "Loot" },
+    { key = "pickpocket", label = "Pickpocketing" },
+    { key = "lockbox", label = "Lockboxes" },
     { key = "quest", label = "Quests" },
     { key = "travel", label = "Flight paths" },
     { key = "trade", label = "Trades with players" },
@@ -30,7 +32,17 @@ G.session = {}
 
 local function today() return math.floor(time() / 86400) end
 
+-- Another addon (StealthCombatUI) can say what the next money is: pickpocketing, a lockbox.
+local override, overrideUntil = nil, 0
+function G:SetSource(cat, seconds)
+    override, overrideUntil = cat, GetTime() + (seconds or 2)
+    local known = false
+    for _, c in ipairs(G.CATEGORIES) do if c.key == cat then known = true end end
+    if not known then table.insert(G.CATEGORIES, { key = cat, label = cat }) end
+end
+
 local function category()
+    if override and GetTime() <= overrideUntil then return override end
     if open.mail then return pendingMail or "mail" end
     if open.ah then return "ah" end
     if open.merchant then return "vendor" end

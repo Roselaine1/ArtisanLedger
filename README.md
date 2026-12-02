@@ -11,6 +11,12 @@ Tracks the recipes you haven't learned yet and books the profit or loss of every
 
 Your settings and character data live in `WTF\...\SavedVariables`, not in this folder, so updating never touches them.
 
+## What's new in 2.2.0: works with StealthCombatUI
+
+- **One auction house scanner.** Other addons can now ask Artisan Ledger for prices (see `API.lua`). StealthCombatUI uses this: with Artisan Ledger installed it stops its own scans and its tooltip price line, so the two no longer fight over the one full scan the game allows every 15 minutes.
+- **Restock lines on your shopping list.** Items StealthCombatUI's restock wants that vendors don't sell appear on the shopping list as "for StealthCombatUI restock", so the auction house shopper buys them too. They're kept apart from the items you add yourself.
+- **Pickpocketing and lockboxes in the Gold tab.** Money from them now has its own lines instead of counting as loot.
+
 ## What's new in 2.1.2: loot alerts only for real loot
 
 - **Loot alerts no longer fire on gear swaps.** They used to watch your bags, so gear going back into your bags (from StealthCombatUI's Wardrobe or by hand), the bank or mail looked like new loot. They now come only from the game's own loot messages: "You receive loot" for drops, plus "You receive item" for quest rewards and opened containers, except at vendors, the auction house, mail and trade, where that message means a purchase.
