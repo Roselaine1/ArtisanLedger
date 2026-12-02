@@ -5,3 +5,13 @@
 *.tga binary
 *.png binary
 *.ogg binary
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+# Left out of the release zip players download
+/.github export-ignore
+/.gitattributes export-ignore
+/.gitignore export-ignore
+/dev export-ignore
+/updater export-ignore
+/Install-Addons.bat export-ignore

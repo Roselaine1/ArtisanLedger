@@ -2,14 +2,15 @@
 
 Tracks the recipes you haven't learned yet and books the profit or loss of every craft you make. It needs no TSM, Auctionator or any other auction addon, because it collects its own prices. The window is styled after your character's race.
 
-## Installing and updating with GitHub Desktop
+## Installing
 
-1. Close WoW, then delete or move your old `ArtisanLedger` folder out of `_forever_\Interface\AddOns`.
-2. In GitHub Desktop: **File > Clone repository**, pick `Roselaine1/ArtisanLedger`, and set **Local path** to
-   `...\_forever_\Interface\AddOns\ArtisanLedger` (the folder must be named exactly `ArtisanLedger`).
-3. To update later: open GitHub Desktop, choose the ArtisanLedger repository, click **Fetch origin**, then **Pull origin**. Then `/reload` or restart the game.
+**Easy way (Windows, updates itself):** download **`Install-Addons.bat`** from the [latest release](https://github.com/Roselaine1/ArtisanLedger/releases/latest) and double-click it. See [Automatic updates](#automatic-updates).
+
+**By hand:** download `ArtisanLedger-v….zip` from the [latest release](https://github.com/Roselaine1/ArtisanLedger/releases/latest) and unzip it so the `ArtisanLedger` folder lands in `_forever_\Interface\AddOns`.
 
 Your settings and character data live in `WTF\...\SavedVariables`, not in this folder, so updating never touches them.
+
+(Developing it yourself? A Git or GitHub Desktop clone in `AddOns\ArtisanLedger` still works, and the updater leaves Git copies alone.)
 
 ## What's new in 2.3
 
@@ -368,3 +369,19 @@ Everything above can be done with the mouse. The commands are still there if you
 /al reset log            clear this character's craft history
 ```
 Themes: human, dwarf, night elf, gnome, orc, undead, tauren, troll, and Skyborne. Skyborne has a gold sky style for the High Order (Alliance) and a storm style for the Windshapers (Horde).
+
+## Automatic updates
+
+`Install-Addons.bat` (attached to every [release](https://github.com/Roselaine1/ArtisanLedger/releases/latest)) installs any of Rose Laine's WoW: Forever addons (StealthCombatUI, Artisan Ledger, Tides Aloft) and keeps them updated:
+
+- It finds your `_forever_` folder, asks which addons you want, and installs the newest versions.
+- A hidden Windows task then checks GitHub when you log in and every hour. If the game is open, type `/reload` to load an update.
+- Your settings (in `WTF`) are never touched, and neither is anything an addon creates in its own folder.
+- Double-click the file again to add or remove addons. To turn automatic updates off, run in PowerShell:
+  `& ([scriptblock]::Create((irm 'https://raw.githubusercontent.com/Roselaine1/ArtisanLedger/main/updater/RoseAddons.ps1'))) -Uninstall`
+
+What it did last is in `%LOCALAPPDATA%\RoseAddons\update.log`.
+
+### For the developer: releasing a new version
+
+Bump `## Version:` in the `.toc` and push to `main`. GitHub builds the zip and publishes the release by itself (see `.github/workflows/release.yml`), and everyone's updater installs it within the hour. Pushes that don't change the version don't release anything.
