@@ -81,6 +81,31 @@ local function makeRow(parent, widths, h, twoLine)
     return r
 end
 
+-- A material row, laid out left to right with even gaps:
+-- icon | name | have / need | price | [Farm] | where to get it (the rest, left-aligned)
+local GAP = 14
+local function matRow(parent, h)
+    local r = makeRow(parent, { 64, 104, 52, 100 }, h)
+    local c = r.cols
+    r.name:ClearAllPoints() r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0) r.name:SetWidth(150) r.name:SetWordWrap(false)
+    c[1]:ClearAllPoints() c[1]:SetPoint("LEFT", r.name, "RIGHT", GAP, 0)
+    c[2]:ClearAllPoints() c[2]:SetPoint("LEFT", c[1], "RIGHT", GAP, 0)
+    c[3]:ClearAllPoints() c[3]:SetPoint("LEFT", c[2], "RIGHT", GAP, 0)
+    c[4]:ClearAllPoints() c[4]:SetPoint("LEFT", c[3], "RIGHT", GAP, 0) c[4]:SetPoint("RIGHT", r, "RIGHT", -8, 0)
+    c[4]:SetJustifyH("LEFT") c[4]:SetWordWrap(false)
+    r.farm = button(r, "Farm", 52, 20) r.farm:SetPoint("CENTER", c[3], "CENTER")
+    r.farm:SetScript("OnClick", function(self) local e = self:GetParent().e if e then ns.Farm:Start(e.id) end end)
+    r.farm:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP") GameTooltip:AddLine("Start a farm run: route, spots and items per hour", 1, 1, 1, true) GameTooltip:Show()
+    end)
+    r.farm:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    return r
+end
+-- the name column grows with the window, so wide windows don't leave a gap in the middle
+local function sizeMatRow(r, width)
+    r.name:SetWidth(math.max(140, math.min(280, math.floor(width * 0.25))))
+end
+
 local function setIcon(r, itemID, fallback)
     local _, _, q, icon = nil, nil, nil, nil
     if itemID then _, _, q, icon = ns.ItemInfo(itemID) end
@@ -453,9 +478,7 @@ function L:BuildOverview()
         o.learnRows[i] = l
     end
     for i = 1, 7 do
-        local r = makeRow(o, { 70, 80, 210 })
-        r.farm = button(r, "Farm", 46, 20) r.farm:SetPoint("RIGHT", r.cols[3], "LEFT", -6, 0)
-        r.farm:SetScript("OnClick", function(self) local e = self:GetParent().e if e then ns.Farm:Start(e.id) end end)
+        local r = matRow(o)
         r:SetScript("OnEnter", function(self) L:ShopTooltip(self, self.e) end)
         r:SetScript("OnClick", function(self, m)
             local e = self.e
@@ -485,6 +508,7 @@ function L:LayoutOverview()
     o.shop:ClearAllPoints() o.shop:SetPoint("TOPLEFT", 0, shopTop) o.shop:SetWidth(pw)
     for i, r in ipairs(o.shopRows) do
         r:ClearAllPoints() r:SetPoint("TOPLEFT", o.shop, "BOTTOMLEFT", 0, -2 - (i - 1) * ROW) r:SetWidth(pw)
+        sizeMatRow(r, pw)
     end
     o.shopEmpty:ClearAllPoints() o.shopEmpty:SetPoint("TOPLEFT", o.shop, "BOTTOMLEFT", 10, -12) o.shopEmpty:SetWidth(pw - 20)
 end
@@ -539,8 +563,8 @@ function L:FillOverview()
             r.cols[2]:SetText(enough and ns.Good("done") or money(e.cost))
             local info = ns.Materials:Info(e.id, e.name)
             local where = info.where and ((ns.UI.HOW_COLOR and ns.UI.HOW_COLOR[info.how] or "") .. info.label .. "|r |cff9a9a9a" .. info.where .. "|r") or "|cff6f6f6f-|r"
-            r.cols[3]:SetText(where)
-            r.farm:SetShown(not enough and info.where ~= nil)
+            r.cols[4]:SetText(where)
+            r.farm:SetShown(not enough and ns.Materials:IsFarmable(e.id, info))
             r:Show()
         else r:Hide() end
     end
@@ -613,9 +637,7 @@ function L:BuildLevel()
     v.mats.right:ClearAllPoints() v.mats.right:SetPoint("RIGHT", v.add, "LEFT", -10, 0)
     v.rows = {}
     for i = 1, 10 do
-        local r = makeRow(v, { 70, 80, 210 })
-        r.farm = button(r, "Farm", 46, 20) r.farm:SetPoint("RIGHT", r.cols[3], "LEFT", -6, 0)
-        r.farm:SetScript("OnClick", function(self) local e = self:GetParent().e if e then ns.Farm:Start(e.id) end end)
+        local r = matRow(v)
         r:SetScript("OnEnter", function(self) L:LevelMatTooltip(self, self.e) end)
         r:SetScript("OnClick", function(self, m)
             local e = self.e
@@ -643,6 +665,7 @@ function L:LayoutLevel()
     local fit = avail > 0 and math.floor(avail / ROW) or #v.rows
     for i, r in ipairs(v.rows) do
         r:ClearAllPoints() r:SetPoint("TOPLEFT", v.mats, "BOTTOMLEFT", 0, -2 - (i - 1) * ROW) r:SetWidth(pw)
+        sizeMatRow(r, pw)
         r.fits = i <= fit
     end
 end
@@ -700,7 +723,7 @@ function L:FillLevel()
                 r.cols[2]:SetText(ns.Money(m.cost, false, true) .. srcTag)
             else r.cols[2]:SetText("|cffff9933no price|r") end
             local info = m.info or {}
-            r.cols[3]:SetText(info.where and ((ns.UI.HOW_COLOR and ns.UI.HOW_COLOR[info.how] or "") .. info.label .. "|r |cff9a9a9a" .. info.where .. "|r")
+            r.cols[4]:SetText(info.where and ((ns.UI.HOW_COLOR and ns.UI.HOW_COLOR[info.how] or "") .. info.label .. "|r |cff9a9a9a" .. info.where .. "|r")
                 or (info.label and ("|cff9a9a9a" .. info.label .. "|r")) or "|cff6f6f6f-|r")
             r.farm:SetShown(not enough and m.farm and true or false)
             r:Show()
@@ -763,12 +786,10 @@ function L:BuildDetail()
         d.boxes[i] = b
     end
     d.matSec = section(d, "Materials")
-    d.matSec.right:SetText("have / need     price               where to get it")
+    d.matSec.right:SetText("")
     d.mats = {}
     for i = 1, 6 do
-        local r = makeRow(d, { 80, 96, 200 }, 30)
-        r.farm = button(r, "Farm", 46, 20) r.farm:SetPoint("RIGHT", r.cols[3], "LEFT", -6, 0)
-        r.farm:SetScript("OnClick", function(self) local e = self:GetParent().e if e then ns.Farm:Start(e.id) end end)
+        local r = matRow(d, 30)
         r:SetScript("OnEnter", function(self) if self.e then L:ShopTooltip(self, self.e) end end)
         r:SetScript("OnClick", function(self, m)
             local e = self.e
@@ -812,6 +833,7 @@ function L:LayoutDetail(learn)
     d.matSec:ClearAllPoints() d.matSec:SetPoint("TOPLEFT", 0, -142) d.matSec:SetWidth(pw)
     for i, r in ipairs(d.mats) do
         r:ClearAllPoints() r:SetPoint("TOPLEFT", d.matSec, "BOTTOMLEFT", 0, -2 - (i - 1) * 30) r:SetWidth(pw)
+        sizeMatRow(r, pw)
     end
     local nMats = self.nMats or 3
     local below = -142 - 30 - nMats * 30 - 12
@@ -877,8 +899,8 @@ function L:FillDetail()
             r.cols[1]:SetText((have >= part.q and ns.GoodHex() or "|cffff9933") .. have .. "|r |cff9a9a9a/ " .. part.q .. "|r")
             local srcText = part.src == "crafted" and "if you craft it" or part.src == "ah" and "auction" or part.src == "manual" and "your price" or part.src or ""
             r.cols[2]:SetText(part.unit and (ns.Money(part.unit, false, true) .. " |cff777777" .. srcText .. "|r") or "|cffff9933no price|r")
-            r.cols[3]:SetText(info.where and ((ns.UI.HOW_COLOR and ns.UI.HOW_COLOR[info.how] or "") .. info.label .. "|r |cff9a9a9a" .. info.where .. "|r") or "|cff6f6f6f-|r")
-            r.farm:SetShown(info.where ~= nil and have < part.q)
+            r.cols[4]:SetText(info.where and ((ns.UI.HOW_COLOR and ns.UI.HOW_COLOR[info.how] or "") .. info.label .. "|r |cff9a9a9a" .. info.where .. "|r") or "|cff6f6f6f-|r")
+            r.farm:SetShown(have < part.q and ns.Materials:IsFarmable(part.id, info))
             r:Show()
         else r:Hide() r.e = nil end
     end

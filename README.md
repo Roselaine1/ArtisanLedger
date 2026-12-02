@@ -12,6 +12,11 @@ Your settings and character data live in `WTF\...\SavedVariables`, not in this f
 
 Without GitHub Desktop: download `ArtisanLedger-v….zip` from the [latest release](https://github.com/Roselaine1/ArtisanLedger/releases/latest) and unzip it so the `ArtisanLedger` folder lands in `_forever_\Interface\AddOns`.
 
+## What's new in 2.4.3: tidier material lists
+
+- **Material rows are spread out evenly** (shopping list, Level up, a recipe's materials): name, have / need, price, a slot of its own for the Farm button, then where to get it. The Farm button used to sit on top of the price. The name column grows with the window.
+- **Farm only shows for things you can farm.** Vendor goods (thread, dyes) and crafted materials no longer get one.
+
 ## What's new in 2.4.2: shift-click any item
 
 - **Shift-click any item in the addon** (recipes, materials, the shopping list, the leveling route, the side panel, the classic window, the AH shopper, loot alerts) and, with the auction house open, its name goes into the AH search bar and the search runs. If you're typing in chat, the link goes into your message instead; otherwise it's linked in chat, like the rest of the game.

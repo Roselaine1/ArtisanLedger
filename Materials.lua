@@ -279,6 +279,14 @@ function Mat:Info(itemID, name)
     return info
 end
 
+-- Can you gather or loot it yourself? (Not vendor goods, not crafted materials.)
+local GATHER = { SKIN = true, SCALE = true, MINE = true, GEM = true, BAR = true, HERB = true, CLOTH = true,
+    ELEM = true, DROP = true, FISH = true, MEAT = true, DE = true }
+function Mat:IsFarmable(itemID, info)
+    info = info or self:Info(itemID)
+    return GATHER[info.how] == true and not ns.Prices:IsVendorItem(itemID)
+end
+
 ------------------------------------------------------------------------
 -- Your own loot: which zones you actually find each material in
 ------------------------------------------------------------------------

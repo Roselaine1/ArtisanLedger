@@ -1289,6 +1289,12 @@ do
     assert(first.name:GetText():find("11x"), "row shows how many crafts")
     eq(main.lvl._shown, true, "level panel shown") eq(main.over._shown, false, "overview hidden")
     eq(main.lvl.boxes[1].v:GetText(), "27", "crafts total shown")
+    -- Farm only for things you can farm: cloth yes, vendor thread no
+    local farmFor = {}
+    for _, r in ipairs(main.lvl.rows) do if r.e then farmFor[r.e.id] = r.farm._shown end end
+    eq(farmFor[2589], true, "Farm button for cloth") eq(farmFor[2320], false, "no Farm button for vendor thread")
+    eq(farmFor[2996], false, "no Farm button for a crafted material")
+    eq(ns.Materials:IsFarmable(2589), true, "cloth is farmable") eq(ns.Materials:IsFarmable(2320), false, "thread isn't")
     -- an unlearned step shows where to learn it, and clicking opens its detail
     local second
     for _, r in ipairs(main.list) do if r.e and r.e.id == 8102 then second = r end end

@@ -297,8 +297,7 @@ function L:Guide(profID, target)
     local vendor, ah, farmSave, farmItems = 0, 0, 0, 0
     for _, m in ipairs(list) do
         m.info = ns.Materials:Info(m.id)
-        local vendorSold = ns.Prices:IsVendorItem(m.id)
-        m.farm = FARMABLE[m.info.how] and not vendorSold or false
+        m.farm = ns.Materials:IsFarmable(m.id, m.info)
         if m.buy > 0 and m.cost then
             if m.src == "vendor" or m.src == "vendor (est.)" then vendor = vendor + m.cost
             else ah = ah + m.cost end
