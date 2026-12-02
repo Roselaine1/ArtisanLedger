@@ -121,6 +121,8 @@ local function button(parent, label, w, h)
     b:SetScript("OnLeave", function(self) self.hover = false UI:StyleButton(self) end)
     UI.buttons = UI.buttons or {}
     UI.buttons[#UI.buttons + 1] = b
+    -- style it now: an unstyled backdrop is plain white until something restyles it (a hover)
+    UI:StyleButton(b)
     return b
 end
 
@@ -267,6 +269,7 @@ local function editBox(parent, w, h, placeholder)
     e:HookScript("OnTextChanged", hint)
     UI.edits = UI.edits or {}
     UI.edits[#UI.edits + 1] = e
+    UI:StyleEdit(e) -- style now, or it's plain white until a theme pass reaches it
     return e
 end
 UI.EditBox = editBox

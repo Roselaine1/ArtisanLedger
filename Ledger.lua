@@ -84,6 +84,8 @@ end
 local function setIcon(r, itemID, fallback)
     local _, _, q, icon = nil, nil, nil, nil
     if itemID then _, _, q, icon = ns.ItemInfo(itemID) end
+    -- the icon is known even before the item's details have loaded
+    if not icon and itemID and C_Item and C_Item.GetItemIconByID then icon = C_Item.GetItemIconByID(itemID) end
     r.icon:SetTexture(icon or fallback or 134400)
     local qc = q and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
     if qc and q >= 2 then r.border:SetVertexColor(qc.r, qc.g, qc.b, 1) r.border:Show() else r.border:Hide() end
@@ -409,6 +411,7 @@ function L:Layout()
         local r = f.list[i]
         if not r then
             r = makeRow(f.listBox, { 96, 56 })
+            r.sub = text(r, 10) r.sub:SetWordWrap(false) r.sub:Hide()
             r:SetScript("OnClick", function(self, mouse) L:Click(self.e, mouse) end)
             r:SetScript("OnEnter", function(self) L:Tooltip(self, self.e) end)
             f.list[i] = r
@@ -670,11 +673,12 @@ function L:FillLevel()
     v.boxes[1].v:SetText(tostring(g.crafts))
     local trains = 0
     for _, st in ipairs(g.steps) do if st.train then trains = trains + 1 end end
-    v.boxes[1].s:SetText("|cff9a9a9a" .. (#g.steps - trains) .. " recipes" .. (trains > 0 and (", train " .. trains .. "x") or "") .. "|r")
+    local nrec = #g.steps - trains
+    v.boxes[1].s:SetText("|cff9a9a9a" .. nrec .. (nrec == 1 and " recipe" or " recipes") .. (trains > 0 and (", train " .. trains .. "x") or "") .. "|r")
     v.boxes[2].v:SetText(q .. ns.Money(g.buy, false, true))
     v.boxes[2].s:SetText("|cff9a9a9avendor " .. ns.Money(g.vendor, true, true) .. "  -  AH " .. ns.Money(g.ah, true, true) .. "|r")
     v.boxes[3].v:SetText(q .. ns.Money(g.farm, false, true))
-    v.boxes[3].s:SetText(g.farmItems > 0 and ("|cff9a9a9afarm " .. g.farmItems .. " materials, save " .. ns.Money(g.farmSave, true, true) .. "|r") or "|cff9a9a9anothing to farm|r")
+    v.boxes[3].s:SetText(g.farmItems > 0 and ("|cff9a9a9afarm " .. g.farmItems .. (g.farmItems == 1 and " material" or " materials") .. ", save " .. ns.Money(g.farmSave, true, true) .. "|r") or "|cff9a9a9anothing to farm|r")
     v.mats:Show()
     local buyN = 0
     for _, m in ipairs(g.mats) do if m.buy > 0 then buyN = buyN + 1 end end
@@ -1088,6 +1092,12 @@ function L:ApplyTheme()
         b:SetBackdropColor(0, 0, 0, 0.6) b:SetBackdropBorderColor(br[1], br[2], br[3], 0.45)
         b.l:SetTextColor(0.7, 0.7, 0.7)
     end
+    for _, b in ipairs(f.lvl.boxes) do
+        b:SetBackdropColor(0, 0, 0, 0.6) b:SetBackdropBorderColor(br[1], br[2], br[3], 0.45)
+        b.k:SetTextColor(0.7, 0.7, 0.7)
+    end
+    for _, b in ipairs(ns.UI.buttons or {}) do ns.UI:StyleButton(b) end
+    for _, e in ipairs(ns.UI.edits or {}) do ns.UI:StyleEdit(e) end
     self:Refresh()
 end
 
@@ -1167,10 +1177,22 @@ function L:Refresh(keep)
     f.hName.t:SetText(lvl and "Route" or "Recipe")
     f.hMake.t:SetText(lvl and "Skill" or state.filter == "learn" and "From" or "Make")
     f.hProfit.t:SetText(lvl and "Cost" or state.filter == "learn" and "If learned" or "Profit")
+    -- Level up needs a wider skill column ("285-300"); others keep the profit column wide
+    local w1, w2 = (lvl and 84 or 96), (lvl and 68 or 56)
+    local nameRight = -(8 + w2 + 8 + w1 + 8)
     for i = 1, self.listRows do
         local r = f.list[i]
         local e = data[state.offset + i]
         r.e = e
+        r.cols[1]:SetWidth(w1) r.cols[2]:SetWidth(w2)
+        r.cols[1]:ClearAllPoints() r.cols[1]:SetPoint("RIGHT", r, "RIGHT", -(8 + w2 + 8), 0)
+        local twoLine = e and e.step and not e.st.known
+        local y = twoLine and 6 or 0
+        r.name:ClearAllPoints()
+        r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, y) r.name:SetPoint("RIGHT", r, "RIGHT", nameRight, y)
+        r.sub:ClearAllPoints()
+        r.sub:SetPoint("LEFT", r.icon, "RIGHT", 8, -8) r.sub:SetPoint("RIGHT", r, "RIGHT", nameRight, -8)
+        r.sub:SetShown(twoLine and true or false)
         if e and (e.step or e.train) then
             stripe(r, i)
             local st = e.st
@@ -1181,9 +1203,11 @@ function L:Refresh(keep)
                 r.cols[2]:SetText("|cff9a9a9aby " .. st.before .. "|r")
             else
                 setIcon(r, e.rec.out, e.rec.icon)
-                local tag = ""
-                if not st.known then tag = "  |cffff9933" .. (sourceShort(e.rec) or "learn it") .. "|r" end
-                r.name:SetText("|cffd8d8d8" .. st.crafts .. "x|r " .. qualityName(e.rec.out, st.name) .. tag)
+                r.name:SetText("|cffd8d8d8" .. st.crafts .. "x|r " .. qualityName(e.rec.out, st.name))
+                if not st.known then
+                    local short, where = sourceShort(e.rec)
+                    r.sub:SetText("|cffff9933Learn: " .. (short or "?") .. (where and ("|r |cff9a9a9a" .. where) or "") .. "|r")
+                end
                 r.cols[1]:SetText(st.cost and ns.Money(st.cost, false, true) or "|cffff9933?|r")
                 r.cols[2]:SetText((st.current and ns.GoodHex() or "|cffc8c8c8") .. st.from .. "-" .. st.to .. "|r")
             end
@@ -1301,4 +1325,6 @@ function L:OnLogin()
     hooksecurefunc(ns.UI, "ApplyTheme", function() L:ApplyTheme() if ns.Side then ns.Side:ApplyTheme() end ns.Shopping:StylePanel() end)
     ns.On("TRADE_SKILL_SHOW", function() C_Timer.After(0.8, function() L:Dirty() end) end)
     ns.On("TRADE_SKILL_CLOSE", function() L:Dirty() end)
+    -- item names and farm spots fill in as the game loads item details (batched)
+    ns.On("GET_ITEM_INFO_RECEIVED", function() L:Dirty() if ns.Side then ns.Side:Dirty() end end)
 end

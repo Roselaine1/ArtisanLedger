@@ -12,6 +12,11 @@ Your settings and character data live in `WTF\...\SavedVariables`, not in this f
 
 Without GitHub Desktop: download `ArtisanLedger-v….zip` from the [latest release](https://github.com/Roselaine1/ArtisanLedger/releases/latest) and unzip it so the `ArtisanLedger` folder lands in `_forever_\Interface\AddOns`.
 
+## What's new in 2.4.1: no more white buttons
+
+- **Buttons, text boxes and boxes start out themed.** They used to stay plain white until you hovered them (or the classic window restyled them). Now they're styled the moment they're made and again whenever the theme changes.
+- **Level up:** item names and farm spots fill in as soon as the game loads them (no more "item 14047"), the skill column fits "285-300", and where to learn a recipe sits on its own line under the recipe instead of being cut off.
+
 ## What's new in 2.4: leveling guide
 
 **Level up** (last filter in the main window) gives the cheapest route from your skill to a level you pick (75, 150, 225 or 300), for every crafting profession:

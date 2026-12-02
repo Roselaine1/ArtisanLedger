@@ -1292,7 +1292,8 @@ do
     -- an unlearned step shows where to learn it, and clicking opens its detail
     local second
     for _, r in ipairs(main.list) do if r.e and r.e.id == 8102 then second = r end end
-    assert(second and second.name:GetText():find("ff9933"), "unlearned step shows where to learn it")
+    assert(second and second.sub:GetText():find("Learn:") and second.sub._shown, "unlearned step shows where to learn it on a second line")
+    eq(first.sub._shown, false, "known steps stay on one line")
     second:GetScript("OnClick")(second, "LeftButton")
     eq(L.state.selected and L.state.selected.id, 8102, "click opens the recipe")
     eq(main.detail._shown, true, "detail shown")
@@ -1310,6 +1311,32 @@ do
     L.state.prof = 186 L:Refresh()
     assert(main.listEmpty:GetText():find("gathering"), "explains gathering professions")
     ns.char.professions[186] = nil
+    -- nothing starts out white: buttons and text boxes are styled when they're made, boxes by the theme
+    local origB, origE = ns.UI.StyleButton, ns.UI.StyleEdit
+    local styledB, styledE
+    ns.UI.StyleButton = function(self, b) styledB = b return origB(self, b) end
+    ns.UI.StyleEdit = function(self, e) styledE = e return origE(self, e) end
+    local nb = ns.UI.Button(UIParent, "x", 40, 20)
+    eq(styledB, nb, "a new button is styled straight away, not on first hover")
+    local ne = ns.UI.EditBox(UIParent, 100, 20, "hint")
+    eq(styledE, ne, "a new text box is styled straight away")
+    ns.UI.StyleButton, ns.UI.StyleEdit = origB, origE
+    local colored = {}
+    for _, b in ipairs(main.lvl.boxes) do
+        local orig = b.SetBackdropColor
+        b.SetBackdropColor = function(self, r, g2, bl, a) colored[self] = { r, g2, bl } end
+    end
+    L:ApplyTheme()
+    for i, b in ipairs(main.lvl.boxes) do
+        assert(colored[b] and colored[b][1] < 0.5, "level box " .. i .. " themed dark")
+    end
+    -- the list's skill column fits "285-300" in Level up
+    local setW
+    first.cols[2].SetWidth = function(self, w) setW = w end
+    L.state.prof = 197 L:Refresh()
+    eq(setW, 68, "wider skill column in Level up")
+    L.state.filter = "profit" L:Refresh()
+    eq(setW, 56, "normal width elsewhere")
     L.state.filter = "profit" L.state.prof = nil
     ns.char.professions[197] = saved
     ns.cdb.levelTarget = nil
