@@ -1644,6 +1644,44 @@ do
     L.state.selected = nil L.state.prof = nil L.state.filter = "profit"
 end
 
+-- ===== 2.7.2: craft like Skillet on Forever, and say why when the game won't
+do
+    local calls, selected = {}, nil
+    local oldCraft = C_TradeSkillUI.CraftRecipe
+    C_TradeSkillUI.CraftRecipe = function(...) calls[#calls + 1] = { ... } end
+    C_TradeSkillUI.IsTradeSkillReady = function() return true end
+    ProfessionsFrame.CraftingPage = { RecipeList = { SelectRecipe = function(_, info) selected = info end } }
+    ns.db.settings.confirmCraft = 0
+    ns.db.recipes[8501] = { n = "Cured Rugged Hide", prof = 165, out = 15407, r = { { id = 8171, q = 1 } } }
+    ns.Recipes.currentProfession = 165
+    ns.UI:Craft({ id = 8501, rec = ns.db.recipes[8501] }, 1)
+    assert(selected, "recipe selected in Blizzard's window first")
+    local c = calls[#calls]
+    eq(c[1], 8501, "crafts the recipe") eq(c[2], 1, "count") eq(c[3], nil, "no reagent table")
+    eq(c[4], 0, "recipe level 0") eq(c[6], false, "no concentration")
+    -- the game says no: the reason is repeated in chat
+    local said
+    local oldPrint = ns.Print
+    ns.Print = function(m) said = m end
+    ns.UI:Craft({ id = 8501, rec = ns.db.recipes[8501] }, 1)
+    fire("UI_ERROR_MESSAGE", 51, "Requires Salt Shaker")
+    assert(said and said:find("Requires Salt Shaker"), "the game's reason is shown")
+    -- the cast starts: no complaint
+    said = nil
+    ns.UI:Craft({ id = 8501, rec = ns.db.recipes[8501] }, 1)
+    fire("UNIT_SPELLCAST_START", "player", "x", 8501)
+    fire("UI_ERROR_MESSAGE", 51, "Something else")
+    eq(said, nil, "a craft that started isn't reported")
+    -- an error from the call itself is shown too
+    C_TradeSkillUI.CraftRecipe = function() error("blocked") end
+    ns.UI:Craft({ id = 8501, rec = ns.db.recipes[8501] }, 1)
+    assert(said and said:find("refused"), "a refused call is reported")
+    ns.Print = oldPrint
+    C_TradeSkillUI.CraftRecipe = oldCraft
+    ProfessionsFrame.CraftingPage = nil
+    ns.Recipes.currentProfession = nil
+end
+
 -- ===== 2.2: auction scans shared with StealthCombatUI
 do
     fire("AUCTION_HOUSE_CLOSED")

@@ -2167,7 +2167,7 @@ function UI:Craft(item, count)
         -- enchants and the like go onto an item: cast it, then the game asks which item
         if not open then
             ns.Print("Open " .. profName .. " first, then press Enchant.")
-        elseif pcall(C_TradeSkillUI.CraftRecipe, id, 1) then
+        elseif (UI.SelectInBlizzard(id) or true) and pcall(C_TradeSkillUI.CraftRecipe, id, 1, nil, 0, nil, false) then
             ns.Print("Now click the item to put " .. (rec.n or "it") .. " on.")
         else
             ns.Print("The game didn't let the ledger cast " .. (rec.n or "that") .. ".")
@@ -2188,10 +2188,7 @@ function UI:Craft(item, count)
         return
     end
     local qty = (count == true) and n or math.max(1, math.min(tonumber(count) or 1, n))
-    local function go()
-        local ok = pcall(C_TradeSkillUI.CraftRecipe, id, qty)
-        if not ok then ns.Print("The game didn't allow crafting from the ledger. Use the " .. profName .. " window instead.") end
-    end
+    local function go() UI:DoCraft(id, qty, rec, profName) end
     -- big batches get a second look
     local est = ns.Recipes:Estimate(id) or {}
     local limit = ns.db.settings.confirmCraft or 0
@@ -2203,6 +2200,70 @@ function UI:Craft(item, count)
         go()
     end
 end
+
+------------------------------------------------------------------------
+-- The craft call itself, the way Skillet does it on Forever:
+--   1. select the recipe in Blizzard's (hidden) crafting window first
+--   2. CraftRecipe(id, count, no reagent table, recipe level 0, no order, no concentration)
+-- Then watch for 2 seconds: if the cast doesn't start, say what the game said instead of nothing.
+------------------------------------------------------------------------
+local watch -- { id, name, t }
+
+local function selectInBlizzard(id)
+    local page = ProfessionsFrame and ProfessionsFrame.CraftingPage
+    local list = page and page.RecipeList
+    local ok, info = pcall(C_TradeSkillUI.GetRecipeInfo, id)
+    if not (list and ok and info) then return false end
+    pcall(function()
+        if EventRegistry and EventRegistry.TriggerEvent then
+            EventRegistry:TriggerEvent("ProfessionsRecipeListMixin.Event.OnRecipeSelected", info, list)
+        end
+        if list.SelectRecipe then list:SelectRecipe(info, true) end
+    end)
+    return true
+end
+UI.SelectInBlizzard = selectInBlizzard
+
+function UI:DoCraft(id, qty, rec, profName)
+    selectInBlizzard(id)
+    watch = { id = id, name = rec and rec.n or "that", t = GetTime() }
+    local ok, err = pcall(C_TradeSkillUI.CraftRecipe, id, qty, nil, 0, nil, false)
+    if not ok then
+        watch = nil
+        ns.Print("The game refused the craft: " .. tostring(err))
+        return
+    end
+    C_Timer.After(2, function()
+        if watch and watch.id == id and GetTime() - watch.t >= 1.5 then
+            watch = nil
+            ns.Print("The game didn't start crafting " .. (rec and rec.n or "that") .. " and gave no reason. Try once from the "
+                .. (profName or "profession") .. " window (Blizzard window button) and tell me if that works.")
+        end
+    end)
+end
+
+-- the cast started: all good
+ns.On("UNIT_SPELLCAST_SENT", function(unit) if unit == "player" then watch = nil end end)
+ns.On("UNIT_SPELLCAST_START", function(unit) if unit == "player" then watch = nil end end)
+-- the game said no (red text): repeat it, tied to the craft
+ns.On("UI_ERROR_MESSAGE", function(_, msg)
+    if watch and GetTime() - watch.t < 2 and ns.Readable(msg) then
+        ns.Print("Couldn't craft " .. watch.name .. ": " .. tostring(msg))
+        watch = nil
+    end
+end)
+ns.On("ADDON_ACTION_BLOCKED", function(addon, func)
+    if watch and GetTime() - watch.t < 2 then
+        ns.Print("The game blocked the ledger from crafting (" .. tostring(func) .. " from " .. tostring(addon) .. ").")
+        watch = nil
+    end
+end)
+ns.On("ADDON_ACTION_FORBIDDEN", function(addon, func)
+    if watch and GetTime() - watch.t < 2 then
+        ns.Print("The game doesn't let addons call " .. tostring(func) .. " (" .. tostring(addon) .. ").")
+        watch = nil
+    end
+end)
 
 ------------------------------------------------------------------------
 -- Auction house search from the shopping list

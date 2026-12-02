@@ -12,6 +12,11 @@ Your settings and character data live in `WTF\...\SavedVariables`, not in this f
 
 Without GitHub Desktop: download `ArtisanLedger-v….zip` from the [latest release](https://github.com/Roselaine1/ArtisanLedger/releases/latest) and unzip it so the `ArtisanLedger` folder lands in `_forever_\Interface\AddOns`.
 
+## What's new in 2.7.2: crafting, the way Skillet does it on Forever
+
+- **Craft buttons now craft the way Skillet does on Forever:** the recipe is selected in Blizzard's (hidden) crafting window first, then crafted with the same arguments Skillet uses.
+- **If the game still won't craft, the ledger says why** (the game's red error text, a blocked action, or "nothing happened") instead of failing silently.
+
 ## What's new in 2.7.1: craft without opening the profession first
 
 - **Open the profession from the ledger.** When a recipe's profession isn't open, **Open Leatherworking** (or whichever) takes the place of the craft buttons. One click opens it, the ledger becomes your crafting window, and you stay on the same recipe and filter, so the next click crafts. Same in Level up's next step. It's a secure button (the only way the game lets an addon open a profession) inside the ledger, never on Blizzard's window, and it doesn't change during combat.
