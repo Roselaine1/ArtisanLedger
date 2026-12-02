@@ -1237,6 +1237,84 @@ do
     eq(ns.char.money, 98765, "gold saved") eq(ns.char.level, 42, "level saved")
 end
 
+-- ===== 2.4: leveling guide
+do
+    local saved = ns.char.professions[197]
+    ns.db.recipes[8101] = { n = "Bolt of Linen Cloth", prof = 197, out = 2996, r = { { id = 2589, q = 2 } } }
+    ns.db.recipes[8102] = { n = "Simple Linen Pants", prof = 197, out = 4254, r = { { id = 2996, q = 1 }, { id = 2320, q = 1 } } }
+    ns.db.recipes[8103] = { n = "Brown Linen Vest", prof = 197, out = 2568, r = { { id = 2996, q = 1 }, { id = 2320, q = 1 } } }
+    ns.db.prices.ah[2589] = { unit = 10, t = now, n = 5 }
+    ns.db.prices.vendor[2320] = { unit = 10, t = now }
+    ns.char.professions[197] = { name = "Tailoring", skill = 30, max = 75, known = { [8101] = true }, unknown = { [8102] = true, [8103] = true } }
+
+    local g = ns.Leveling:Guide(197, 52)
+    eq(#g.steps, 3, "three steps to 52") eq(g.crafts, 27, "crafts to the target")
+    eq(g.steps[1].crafts, 11, "part-way step scaled from current skill") eq(g.steps[1].from, 30, "starts at your skill")
+    eq(g.steps[1].known, true, "known recipe marked") eq(g.steps[2].known, false, "unlearned recipe marked")
+    local linen, thread, bolt
+    for _, m in ipairs(g.mats) do
+        if m.id == 2589 then linen = m elseif m.id == 2320 then thread = m elseif m.id == 2996 then bolt = m end
+    end
+    eq(linen.need, 22, "linen for 11 bolts") eq(thread.need, 16, "thread for pants and vests")
+    eq(bolt.need, 5, "bolts the first step makes are subtracted")
+    eq(linen.farm, true, "cloth is farmable") eq(thread.farm, false, "vendor thread isn't")
+    eq(g.buy, g.vendor + g.ah, "buy = vendor + AH")
+    eq(g.farm, g.buy - g.farmSave, "farm total leaves out farmable materials")
+    assert(g.vendor >= thread.cost, "thread counted as vendor")
+
+    -- the target cuts the route; trainer ranks appear when the target passes them
+    local g75 = ns.Leveling:Guide(197, 75)
+    eq(g75.steps[#g75.steps].to, 75, "last step stops at the target")
+    eq(g75.complete, false, "a recipe never scanned makes the total approximate")
+    local g150 = ns.Leveling:Guide(197, 150)
+    local trained
+    for _, st in ipairs(g150.steps) do if st.train and st.rank == "Journeyman" then trained = st end end
+    assert(trained and trained.level == 10, "Journeyman training listed with its level")
+    eq(ns.Leveling:Guide(165, 300) ~= nil, true, "leatherworking has a route")
+    ns.char.professions[186] = { name = "Mining", skill = 50, known = {} }
+    eq(ns.Leveling:Guide(186, 300), nil, "gathering professions have no route")
+    ns.char.professions[186] = nil
+
+    -- the window: Level up shows the route and the totals
+    ns.cdb.levelTarget = { [197] = 52 }
+    local L = ns.Ledger
+    L:Show()
+    L.state.filter = "level" L.state.prof = 197 L.state.profChosen = true L.state.selected = nil L.state.offset = 0
+    L:Refresh()
+    local main = _G.ArtisanLedgerMain
+    local row1 = L.rows and nil
+    local first
+    for _, r in ipairs(main.list) do if r.e then first = r break end end
+    assert(first and first.e.step, "first row is a route step")
+    assert(first.name:GetText():find("11x"), "row shows how many crafts")
+    eq(main.lvl._shown, true, "level panel shown") eq(main.over._shown, false, "overview hidden")
+    eq(main.lvl.boxes[1].v:GetText(), "27", "crafts total shown")
+    -- an unlearned step shows where to learn it, and clicking opens its detail
+    local second
+    for _, r in ipairs(main.list) do if r.e and r.e.id == 8102 then second = r end end
+    assert(second and second.name:GetText():find("ff9933"), "unlearned step shows where to learn it")
+    second:GetScript("OnClick")(second, "LeftButton")
+    eq(L.state.selected and L.state.selected.id, 8102, "click opens the recipe")
+    eq(main.detail._shown, true, "detail shown")
+    -- target buttons
+    L.state.selected = nil
+    main.lvl.targets[2]:GetScript("OnClick")()
+    eq(ns.cdb.levelTarget[197], 150, "target saved per profession")
+    -- add to shopping list adds only what you must buy (not farmable cloth)
+    ns.char.shopping = { recipes = {}, items = {} }
+    main.lvl.add:GetScript("OnClick")()
+    eq(ns.char.shopping.items[2589], nil, "farmable cloth left for you to farm")
+    assert((ns.char.shopping.items[2320] or 0) > 0, "vendor thread added")
+    -- gathering profession message
+    ns.char.professions[186] = { name = "Mining", skill = 50, known = {} }
+    L.state.prof = 186 L:Refresh()
+    assert(main.listEmpty:GetText():find("gathering"), "explains gathering professions")
+    ns.char.professions[186] = nil
+    L.state.filter = "profit" L.state.prof = nil
+    ns.char.professions[197] = saved
+    ns.cdb.levelTarget = nil
+end
+
 -- ===== 2.2: auction scans shared with StealthCombatUI
 do
     fire("AUCTION_HOUSE_CLOSED")

@@ -225,3 +225,89 @@ function L:Shopping(steps)
     end)
     return list, total, complete, unknown
 end
+
+------------------------------------------------------------------------
+-- The leveling guide: the route from your skill to a target, where to learn each recipe,
+-- how many crafts, and what the materials cost bought (vendor + AH) or farmed.
+------------------------------------------------------------------------
+-- Character level each rank asks for (Classic rules, which Forever keeps)
+L.RANK_LEVEL = { Journeyman = 10, Expert = 20, Artisan = 35 }
+L.TARGETS = { 75, 150, 225, 300 }
+
+-- Materials you can gather or loot yourself (the rest come from vendors or crafting)
+local FARMABLE = { SKIN = true, SCALE = true, MINE = true, GEM = true, BAR = true, HERB = true, CLOTH = true,
+    ELEM = true, DROP = true, FISH = true, MEAT = true, DE = true }
+L.FARMABLE = FARMABLE
+
+-- Profession name for an ID, from this character or the route table
+local function profName(profID)
+    local p = ns.char and ns.char.professions[profID]
+    return p and p.name
+end
+
+-- Names of the recipes you know in this profession, normalized
+local function knownNames(p)
+    local out = {}
+    for id in pairs(p and p.known or {}) do
+        local rec = ns.db.recipes[id]
+        if rec and rec.n then out[ns.Sources.Norm(rec.n)] = true end
+    end
+    return out
+end
+
+function L:HasRoute(profID)
+    local name = profName(profID)
+    return name and self.ROUTES[name] ~= nil
+end
+
+-- guide = { name, skill, target, steps, crafts, mats, vendor, ah, farmSave, complete, farmItems }
+--   step: { train, rank, before, level } or { from, to, name, crafts, id, rec, known, cost }
+--   mat:  { id, need, have, buy, unit, src, cost, farm, info }
+function L:Guide(profID, target)
+    local p = ns.char and ns.char.professions[profID]
+    local name = p and p.name
+    if not (name and self.ROUTES[name]) then return nil end
+    local skill = p.skill or 1
+    target = math.max(skill + 1, math.min(target or 300, 300))
+    local route = self:Route(profID, name, skill, knownNames(p)) or {}
+    local steps, crafts = {}, 0
+    for _, st in ipairs(route) do
+        if st.train then
+            if target > st.before then
+                steps[#steps + 1] = { train = true, rank = st.rank, before = st.before, level = self.RANK_LEVEL[st.rank] }
+            end
+        elseif st.from < target then
+            local s = {}
+            for k, v in pairs(st) do s[k] = v end
+            if st.to > target then
+                -- the target falls inside this step: only the crafts up to it
+                s.crafts = math.max(1, math.ceil(st.crafts * (target - st.from) / math.max(1, st.to - st.from)))
+                s.to = target
+            end
+            -- materials cost of this step (what you pay, before selling anything)
+            local est = s.id and ns.Recipes:Estimate(s.id)
+            s.cost = est and est.cost and est.cost * s.crafts or nil
+            crafts = crafts + s.crafts
+            steps[#steps + 1] = s
+        end
+    end
+
+    -- materials for every step, less what you have and what earlier steps make
+    local list, _, complete, unknown = self:Shopping(steps)
+    local vendor, ah, farmSave, farmItems = 0, 0, 0, 0
+    for _, m in ipairs(list) do
+        m.info = ns.Materials:Info(m.id)
+        local vendorSold = ns.Prices:IsVendorItem(m.id)
+        m.farm = FARMABLE[m.info.how] and not vendorSold or false
+        if m.buy > 0 and m.cost then
+            if m.src == "vendor" or m.src == "vendor (est.)" then vendor = vendor + m.cost
+            else ah = ah + m.cost end
+            if m.farm then farmSave = farmSave + m.cost farmItems = farmItems + 1 end
+        end
+    end
+    return {
+        name = name, skill = skill, target = target, steps = steps, crafts = crafts, mats = list,
+        vendor = vendor, ah = ah, buy = vendor + ah, farm = vendor + ah - farmSave, farmSave = farmSave,
+        farmItems = farmItems, complete = complete and unknown == 0,
+    }
+end

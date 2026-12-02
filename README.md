@@ -12,6 +12,16 @@ Your settings and character data live in `WTF\...\SavedVariables`, not in this f
 
 Without GitHub Desktop: download `ArtisanLedger-v….zip` from the [latest release](https://github.com/Roselaine1/ArtisanLedger/releases/latest) and unzip it so the `ArtisanLedger` folder lands in `_forever_\Interface\AddOns`.
 
+## What's new in 2.4: leveling guide
+
+**Level up** (last filter in the main window) gives the cheapest route from your skill to a level you pick (75, 150, 225 or 300), for every crafting profession:
+
+- **The route, one line per step:** how many to craft, the skill range, what the materials cost, and where to learn the recipe if you don't know it yet (trainer, vendor, drop, reputation). Click a step for the full recipe. Training ranks show where you need them, with the character level they ask for.
+- **Three numbers:** total crafts, the cost to buy everything (vendor and AH shown separately), and the cost if you farm what you can, with how much that saves.
+- **Materials for the whole route,** less what's in your bags and bank and what earlier steps make: price and source, and where to farm each one (with a **Farm** button for a farm run). **Add to shopping list** adds everything you have to buy; farmable materials stay off unless you click one.
+
+Routes come from wowforever.be's Forever 1.60.1 data and are priced with your own scans.
+
 ## What's new in 2.3
 
 - **Craft all works.** Since patch 10.0 (which Forever is built on), recipe info no longer says how many you can make, so the ledger always thought the answer was zero. It now asks the game with `GetCraftableCount`, the way Skillet does.

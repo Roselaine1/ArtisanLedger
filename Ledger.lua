@@ -19,8 +19,10 @@ local FILTERS = {
     { key = "profit", label = "Profitable", tip = "Recipes you know that make money, most profit first" },
     { key = "known", label = "All known", tip = "Every recipe you know" },
     { key = "learn", label = "To learn", tip = "Recipes you don't know yet, with where to get them" },
-    { key = "short", label = "Short on materials", tip = "Recipes you know but can't make right now" },
+    { key = "short", label = "Missing mats", w = 100, tip = "Recipes you know but can't make right now" },
+    { key = "level", label = "Level up", w = 80, tip = "The cheapest route to a skill level: what to craft, how many, where to learn it, and what it costs" },
 }
+local FILTER_W = { profit = 84, known = 80, learn = 76 }
 
 ------------------------------------------------------------------------
 -- Little builders (themed via the old UI's helpers)
@@ -131,9 +133,46 @@ local function sourceShort(rec)
 end
 L.SourceShort = sourceShort
 
+-- The profession the level guide is for: the chosen one, else the first with a route
+local function levelProf()
+    if state.prof then return state.prof end
+    for id in pairs(ns.char.professions) do
+        if ns.Leveling:HasRoute(id) then return id end
+    end
+end
+L.LevelProf = levelProf
+
+local function levelTarget(profID)
+    local t = ns.cdb.levelTarget and ns.cdb.levelTarget[profID]
+    local p = ns.char.professions[profID]
+    local skill = p and p.skill or 1
+    if not t or t <= skill then
+        -- default: the next trainer cap above your skill
+        for _, v in ipairs(ns.Leveling.TARGETS) do if v > skill then t = v break end end
+    end
+    return t or 300
+end
+L.LevelTarget = levelTarget
+
+function L:Guide()
+    local prof = levelProf()
+    if not prof then return nil end
+    return ns.Leveling:Guide(prof, levelTarget(prof)), prof
+end
+
 function L:ListData()
     local out = {}
-    if state.filter == "learn" then
+    if state.filter == "level" then
+        local g = self:Guide()
+        for _, st in ipairs(g and g.steps or {}) do
+            if st.train then
+                out[#out + 1] = { train = true, st = st, rec = { n = "Train " .. st.rank } }
+            else
+                out[#out + 1] = { step = true, st = st, id = st.id, rec = st.rec or { n = st.name }, learn = not st.known }
+            end
+        end
+        return out
+    elseif state.filter == "learn" then
         for _, u in ipairs(own(ns.Recipes.Unlearned, ns.Recipes, state.prof)) do
             if matchesRecipe(u.rec) then
                 out[#out + 1] = { id = u.id, rec = u.rec, est = ns.Recipes:Estimate(u.id), learn = true, profName = u.profName }
@@ -286,7 +325,7 @@ function L:Build()
     f.filters = {}
     local fx = PAD
     for _, fl in ipairs(FILTERS) do
-        local w = (fl.key == "short") and 140 or 96
+        local w = fl.w or FILTER_W[fl.key] or 90
         local b = button(f, fl.label, w, 24)
         b:SetPoint("TOPLEFT", fx, -92)
         fx = fx + w + 4
@@ -331,6 +370,7 @@ function L:Build()
     f.pane:SetPoint("TOPLEFT", PAD + LIST_W + 16, -92)
     f.pane:SetPoint("BOTTOMRIGHT", -PAD, 54)
     self:BuildOverview()
+    self:BuildLevel()
     self:BuildDetail()
 
     -- footer
@@ -380,6 +420,7 @@ function L:Layout()
     for i = n + 1, #f.list do f.list[i]:Hide() end
     self.listRows = n
     self:LayoutOverview()
+    self:LayoutLevel()
 end
 
 ------------------------------------------------------------------------
@@ -510,6 +551,187 @@ function L:FillOverview()
         o.shopEmpty:SetPoint("TOPLEFT", o.shopRows[#o.shopRows], "BOTTOMLEFT", 10, -4)
         o.shopEmpty:Show()
     end
+end
+
+------------------------------------------------------------------------
+-- Level panel: target, totals, materials (buy or farm)
+------------------------------------------------------------------------
+function L:BuildLevel()
+    local v = CreateFrame("Frame", nil, f.pane)
+    v:SetAllPoints()
+    v:Hide()
+    f.lvl = v
+    v.head = section(v, "Level up")
+    v.targets = {}
+    for i, t in ipairs(ns.Leveling.TARGETS) do
+        local b = button(v.head, "to " .. t, 62, 20)
+        b:SetPoint("RIGHT", v.head, "RIGHT", -8 - (#ns.Leveling.TARGETS - i) * 66, 0)
+        b:SetScript("OnClick", function()
+            local prof = levelProf()
+            if not prof then return end
+            ns.cdb.levelTarget = ns.cdb.levelTarget or {}
+            ns.cdb.levelTarget[prof] = t
+            L:Refresh()
+        end)
+        b.t = t
+        v.targets[i] = b
+    end
+    -- three numbers: crafts, buy it all, farm what you can
+    v.boxes = {}
+    for i, label in ipairs({ "Crafts", "Buy it all", "Farm what you can" }) do
+        local b = CreateFrame("Frame", nil, v, "BackdropTemplate")
+        b:SetHeight(58)
+        b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
+        b.k = text(b, 11) b.k:SetPoint("TOPLEFT", 10, -8) b.k:SetText(label)
+        b.v = text(b, 18) b.v:SetPoint("TOPLEFT", 10, -24)
+        b.s = text(b, 10) b.s:SetPoint("BOTTOMLEFT", 10, 6) b.s:SetPoint("RIGHT", -6, 0) b.s:SetWordWrap(false)
+        v.boxes[i] = b
+    end
+    v.mats = section(v, "Materials")
+    v.add = button(v.mats, "Add to shopping list", 150, 20) v.add:SetPoint("RIGHT", -8, 0)
+    v.add:SetScript("OnClick", function()
+        local g = L:Guide()
+        if not g then return end
+        local n = 0
+        for _, m in ipairs(g.mats) do
+            if m.buy > 0 and not m.farm then ns.Shopping:AddItem(m.id, m.buy) n = n + 1 end
+        end
+        ns.Print(n > 0 and ("Added " .. n .. " materials to buy for " .. g.name .. " to your shopping list. Farmable ones are left for you to farm.")
+            or "Nothing to buy: you have it, or it's all farmable.")
+        L:Refresh()
+    end)
+    v.add:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("Adds what you need to buy (vendor and AH items).", 1, 1, 1, true)
+        GameTooltip:AddLine("Farmable materials are left off: farm them, or add one by clicking it.", 0.8, 0.8, 0.8, true)
+        GameTooltip:Show()
+    end)
+    v.add:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    v.mats.right:ClearAllPoints() v.mats.right:SetPoint("RIGHT", v.add, "LEFT", -10, 0)
+    v.rows = {}
+    for i = 1, 10 do
+        local r = makeRow(v, { 70, 80, 210 })
+        r.farm = button(r, "Farm", 46, 20) r.farm:SetPoint("RIGHT", r.cols[3], "LEFT", -6, 0)
+        r.farm:SetScript("OnClick", function(self) local e = self:GetParent().e if e then ns.Farm:Start(e.id) end end)
+        r:SetScript("OnEnter", function(self) L:LevelMatTooltip(self, self.e) end)
+        r:SetScript("OnClick", function(self, m)
+            local e = self.e
+            if not e then return end
+            if m == "RightButton" then ns.Options:EditPriceFor({ out = e.id }) return end
+            if IsModifiedClick("CHATLINK") then local _, link = ns.ItemInfo(e.id) if link then ChatEdit_InsertLink(link) end return end
+            if e.buy > 0 then ns.Shopping:AddItem(e.id, e.buy) ns.Print("Added " .. e.buy .. " " .. (ns.ItemInfo(e.id) or "") .. " to your shopping list.") L:Refresh() end
+        end)
+        v.rows[i] = r
+    end
+    v.more = text(v, 11)
+end
+
+function L:LayoutLevel()
+    local v = f.lvl
+    local pw = f.pane:GetWidth()
+    if not pw or pw <= 0 then pw = f:GetWidth() - PAD * 2 - LIST_W - 16 end
+    v.head:ClearAllPoints() v.head:SetPoint("TOPLEFT", 0, 0) v.head:SetWidth(pw)
+    local bw = (pw - 16) / 3
+    for i, b in ipairs(v.boxes) do
+        b:ClearAllPoints() b:SetPoint("TOPLEFT", v.head, "BOTTOMLEFT", (i - 1) * (bw + 8), -10) b:SetWidth(bw)
+    end
+    v.mats:ClearAllPoints() v.mats:SetPoint("TOPLEFT", v.head, "BOTTOMLEFT", 0, -80) v.mats:SetWidth(pw)
+    local avail = (f.pane:GetHeight() or 0) - 28 - 80 - 28 - 20
+    local fit = avail > 0 and math.floor(avail / ROW) or #v.rows
+    for i, r in ipairs(v.rows) do
+        r:ClearAllPoints() r:SetPoint("TOPLEFT", v.mats, "BOTTOMLEFT", 0, -2 - (i - 1) * ROW) r:SetWidth(pw)
+        r.fits = i <= fit
+    end
+end
+
+function L:FillLevel()
+    local v = f.lvl
+    local g, prof = self:Guide()
+    local p = prof and ns.char.professions[prof]
+    for _, b in ipairs(v.targets) do
+        b.selected = g and g.target == b.t
+        b:SetShown(g ~= nil and b.t > g.skill)
+        ns.UI:StyleButton(b)
+    end
+    if not g then
+        v.head.label:SetText(p and ("Level up " .. (p.name or "")) or "Level up")
+        for _, b in ipairs(v.boxes) do b:Hide() end
+        v.mats:Hide()
+        for _, r in ipairs(v.rows) do r:Hide() end
+        v.more:ClearAllPoints() v.more:SetPoint("TOPLEFT", v.head, "BOTTOMLEFT", 10, -14) v.more:SetWidth(f.pane:GetWidth() - 20)
+        v.more:SetWordWrap(true)
+        v.more:SetText("|cff9a9a9a" .. (p and ((p.name or "This profession") .. " has no crafting route: gathering professions level by gathering.") or "Pick a profession above to see its route.") .. "|r")
+        v.more:Show()
+        return
+    end
+    v.head.label:SetText(("Level %s  %s|cff9a9a9a ->|r %s"):format(g.name, ns.Good(g.skill), K(g.target)))
+    for _, b in ipairs(v.boxes) do b:Show() end
+    local q = g.complete and "" or "|cffff9933~|r"
+    v.boxes[1].v:SetText(tostring(g.crafts))
+    local trains = 0
+    for _, st in ipairs(g.steps) do if st.train then trains = trains + 1 end end
+    v.boxes[1].s:SetText("|cff9a9a9a" .. (#g.steps - trains) .. " recipes" .. (trains > 0 and (", train " .. trains .. "x") or "") .. "|r")
+    v.boxes[2].v:SetText(q .. ns.Money(g.buy, false, true))
+    v.boxes[2].s:SetText("|cff9a9a9avendor " .. ns.Money(g.vendor, true, true) .. "  -  AH " .. ns.Money(g.ah, true, true) .. "|r")
+    v.boxes[3].v:SetText(q .. ns.Money(g.farm, false, true))
+    v.boxes[3].s:SetText(g.farmItems > 0 and ("|cff9a9a9afarm " .. g.farmItems .. " materials, save " .. ns.Money(g.farmSave, true, true) .. "|r") or "|cff9a9a9anothing to farm|r")
+    v.mats:Show()
+    local buyN = 0
+    for _, m in ipairs(g.mats) do if m.buy > 0 then buyN = buyN + 1 end end
+    v.mats.right:SetText(buyN == 0 and ns.Good("you have everything") or ("|cff9a9a9a" .. buyN .. " still to get|r"))
+    v.add:SetShown(buyN > 0)
+    local shown = 0
+    for i, r in ipairs(v.rows) do
+        local m = g.mats[i]
+        r.e = m
+        if m and r.fits then
+            shown = shown + 1
+            setIcon(r, m.id)
+            r.name:SetText(qualityName(m.id, ns.ItemInfo(m.id) or ("item " .. m.id)))
+            local enough = m.buy == 0
+            r.cols[1]:SetText((enough and ns.GoodHex() or "|cffff9933") .. m.have .. "|r |cff9a9a9a/ " .. m.need .. "|r")
+            if enough then r.cols[2]:SetText(ns.Good("done"))
+            elseif m.cost then
+                local srcTag = (m.src == "vendor" or m.src == "vendor (est.)") and " |cff9a9a9aV|r" or " |cff9a9a9aAH|r"
+                r.cols[2]:SetText(ns.Money(m.cost, false, true) .. srcTag)
+            else r.cols[2]:SetText("|cffff9933no price|r") end
+            local info = m.info or {}
+            r.cols[3]:SetText(info.where and ((ns.UI.HOW_COLOR and ns.UI.HOW_COLOR[info.how] or "") .. info.label .. "|r |cff9a9a9a" .. info.where .. "|r")
+                or (info.label and ("|cff9a9a9a" .. info.label .. "|r")) or "|cff6f6f6f-|r")
+            r.farm:SetShown(not enough and m.farm and true or false)
+            r:Show()
+        else r:Hide() end
+    end
+    v.more:ClearAllPoints()
+    if shown > 0 then v.more:SetPoint("TOPLEFT", v.rows[shown], "BOTTOMLEFT", 10, -4) else v.more:SetPoint("TOPLEFT", v.mats, "BOTTOMLEFT", 10, -10) end
+    v.more:SetWordWrap(false)
+    local extra = #g.mats - shown
+    local note = extra > 0 and ("+" .. extra .. " more materials") or ""
+    if not g.complete then note = note .. (note ~= "" and "   " or "") .. "|cffff9933~|r some prices or recipes are missing: scan the AH and open the profession once" end
+    v.more:SetText("|cff9a9a9a" .. note .. "|r")
+    v.more:Show()
+end
+
+function L:LevelMatTooltip(row, m)
+    if not m then return end
+    GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+    GameTooltip:SetItemByID(m.id)
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddDoubleLine("Needed for the route", m.need, 0.8, 0.8, 0.8, 1, 1, 1)
+    GameTooltip:AddDoubleLine("You have (bags + bank)", m.have, 0.8, 0.8, 0.8, 1, 1, 1)
+    if m.buy > 0 then
+        GameTooltip:AddDoubleLine("To get", m.buy, 0.8, 0.8, 0.8, 1, 1, 1)
+        if m.unit then GameTooltip:AddDoubleLine("Price each", ns.Money(m.unit) .. "  |cff9a9a9a" .. (m.src or "") .. "|r", 0.8, 0.8, 0.8, 1, 1, 1) end
+    end
+    local info = m.info or {}
+    if info.where then
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine((info.label or "") .. ": " .. info.where, 0.5, 0.8, 1, true)
+        if info.detail then GameTooltip:AddLine(info.detail, 0.8, 0.8, 0.8, true) end
+    end
+    GameTooltip:AddLine(" ")
+    if m.buy > 0 then GameTooltip:AddLine("Click to add " .. m.buy .. " to your shopping list", 0.5, 0.8, 1) end
+    GameTooltip:Show()
 end
 
 ------------------------------------------------------------------------
@@ -721,7 +943,8 @@ end
 -- Clicks and tooltips
 ------------------------------------------------------------------------
 function L:Click(e, mouse)
-    if not e then return end
+    if not e or e.train then return end
+    if e.step and not e.id then return end
     if mouse == "RightButton" then ns.Options:EditPriceFor({ out = e.rec.out, id = e.id, rec = e.rec, kind = "recipe" }) return end
     if IsModifiedClick("DRESSUP") then ns.UI:Preview({ out = e.rec.out }) return end
     if IsModifiedClick("CHATLINK") then
@@ -734,8 +957,41 @@ function L:Click(e, mouse)
     self:Refresh()
 end
 
+function L:StepTooltip(row, e)
+    GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+    local st = e.st
+    if e.train then
+        GameTooltip:AddLine("Train " .. st.rank, 1, 0.82, 0)
+        GameTooltip:AddLine("Your skill stops at " .. st.before .. " until you learn " .. st.rank .. " from a " .. (ns.Leveling.RANK_LEVEL[st.rank] and ("trainer (character level " .. st.level .. " or higher).") or "trainer."), 1, 1, 1, true)
+        GameTooltip:Show()
+        return
+    end
+    GameTooltip:AddLine(st.name, 1, 1, 1)
+    GameTooltip:AddDoubleLine("Craft", st.crafts .. " times", 0.8, 0.8, 0.8, 1, 1, 1)
+    GameTooltip:AddDoubleLine("Skill", st.from .. " to " .. st.to, 0.8, 0.8, 0.8, 1, 1, 1)
+    GameTooltip:AddDoubleLine("Materials", st.cost and ns.Money(st.cost) or "?", 0.8, 0.8, 0.8, 1, 1, 1)
+    if st.known then
+        GameTooltip:AddLine("You know this recipe", 0.4, 1, 0.4)
+    else
+        local short, where = sourceShort(e.rec)
+        GameTooltip:AddLine("Learn from: " .. (short or "?") .. (where and (", " .. where) or ""), 1, 0.6, 0.2, true)
+    end
+    local rec = st.rec
+    if rec and rec.r then
+        GameTooltip:AddLine(" ")
+        for _, r in ipairs(rec.r) do
+            GameTooltip:AddDoubleLine((ns.ItemInfo(r.id) or ("item " .. r.id)), (r.q * st.crafts) .. "  |cff9a9a9a(" .. r.q .. " each)|r", 0.9, 0.9, 0.9, 1, 1, 1)
+        end
+    elseif not e.id then
+        GameTooltip:AddLine("Open the profession window once (or visit the trainer) so I can read its materials.", 1, 0.6, 0.2, true)
+    end
+    if e.id then GameTooltip:AddLine(" ") GameTooltip:AddLine("Click for everything about it", 0.5, 0.8, 1) end
+    GameTooltip:Show()
+end
+
 function L:Tooltip(row, e)
     if not e then return end
+    if e.step or e.train then return self:StepTooltip(row, e) end
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
     if e.rec.out then GameTooltip:SetItemByID(e.rec.out) else GameTooltip:AddLine(e.rec.n, 1, 1, 1) end
     local est = e.est or {}
@@ -907,13 +1163,34 @@ function L:Refresh(keep)
     self.listCount = #data
     local maxOff = math.max(0, #data - self.listRows)
     state.offset = math.min(state.offset, maxOff)
-    f.hMake.t:SetText(state.filter == "learn" and "From" or "Make")
-    f.hProfit.t:SetText(state.filter == "learn" and "If learned" or "Profit")
+    local lvl = state.filter == "level"
+    f.hName.t:SetText(lvl and "Route" or "Recipe")
+    f.hMake.t:SetText(lvl and "Skill" or state.filter == "learn" and "From" or "Make")
+    f.hProfit.t:SetText(lvl and "Cost" or state.filter == "learn" and "If learned" or "Profit")
     for i = 1, self.listRows do
         local r = f.list[i]
         local e = data[state.offset + i]
         r.e = e
-        if e then
+        if e and (e.step or e.train) then
+            stripe(r, i)
+            local st = e.st
+            if e.train then
+                setIcon(r, nil, 134939)
+                r.name:SetText(K("Train " .. st.rank) .. " |cff9a9a9aat your trainer" .. (st.level and (", level " .. st.level .. "+") or "") .. "|r")
+                r.cols[1]:SetText("")
+                r.cols[2]:SetText("|cff9a9a9aby " .. st.before .. "|r")
+            else
+                setIcon(r, e.rec.out, e.rec.icon)
+                local tag = ""
+                if not st.known then tag = "  |cffff9933" .. (sourceShort(e.rec) or "learn it") .. "|r" end
+                r.name:SetText("|cffd8d8d8" .. st.crafts .. "x|r " .. qualityName(e.rec.out, st.name) .. tag)
+                r.cols[1]:SetText(st.cost and ns.Money(st.cost, false, true) or "|cffff9933?|r")
+                r.cols[2]:SetText((st.current and ns.GoodHex() or "|cffc8c8c8") .. st.from .. "-" .. st.to .. "|r")
+            end
+            local isSel = e.id and state.selected and state.selected.id == e.id
+            r.sel:SetShown(isSel and true or false) r.edge:SetShown(isSel and true or false)
+            r:Show()
+        elseif e then
             stripe(r, i)
             setIcon(r, e.rec.out, e.rec.icon)
             local name = qualityName(e.rec.out, e.rec.n)
@@ -947,6 +1224,12 @@ function L:Refresh(keep)
         elseif state.filter == "profit" then msg = next(ns.db.prices.ah) and "Nothing you know makes a profit at today's prices." or "Scan the auction house once and the money-makers show up here."
         elseif state.filter == "short" then msg = "You have the materials for everything you know."
         elseif state.filter == "learn" then msg = "Nothing left to learn here."
+        elseif lvl then
+            local prof = levelProf()
+            local p = prof and ns.char.professions[prof]
+            if not p then msg = "Pick a profession above."
+            elseif not ns.Leveling:HasRoute(prof) then msg = (p.name or "This profession") .. " levels by gathering, not crafting, so there's no crafting route."
+            else msg = (p.name or "") .. " is already at " .. (p.skill or "?") .. ". Nothing left on this route." end
         else msg = "No recipes yet." end
         f.listEmpty:SetText("|cff9a9a9a" .. msg .. "|r")
         f.listEmpty:Show()
@@ -955,8 +1238,11 @@ function L:Refresh(keep)
     -- right pane
     local showDetail = state.selected and self:FillDetail()
     f.detail:SetShown(showDetail and true or false)
-    f.over:SetShown(not showDetail)
-    if not showDetail then self:FillOverview() end
+    f.over:SetShown(not showDetail and not lvl)
+    f.lvl:SetShown(not showDetail and lvl)
+    if not showDetail then
+        if lvl then self:FillLevel() else self:FillOverview() end
+    end
 
     -- footer
     local s = ns.session
