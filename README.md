@@ -12,6 +12,10 @@ Your settings and character data live in `WTF\...\SavedVariables`, not in this f
 
 Without GitHub Desktop: download `ArtisanLedger-v….zip` from the [latest release](https://github.com/Roselaine1/ArtisanLedger/releases/latest) and unzip it so the `ArtisanLedger` folder lands in `_forever_\Interface\AddOns`.
 
+## What's new in 2.8.1: what a recipe needs nearby
+
+- **Next to the craft button, the recipe page shows what the recipe needs besides materials:** something to stand near (an anvil, a forge, a tanning rack), a tool to carry, or a place to be. Green when you have it, red "(not here)" when you don't, and it updates every second as you walk up to it. With the profession closed it shows what it needed last time, in grey.
+
 ## What's new in 2.8: craft in Blizzard's window, picked by the ledger
 
 Forever blocks addons from crafting (it's a protected action there), so the ledger no longer tries:

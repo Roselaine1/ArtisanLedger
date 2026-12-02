@@ -382,6 +382,49 @@ end
 
 -- Merge the same profession saved under two IDs, and (for the character you're on) drop
 -- professions the game says you don't have, e.g. another character's data that got mixed in.
+-- What a recipe needs besides materials: something to stand near (an anvil, a forge), a tool to
+-- carry, or a place to be. { {name, met, kind = "near" | "tool" | "area"} }, or nil if it needs
+-- nothing. "met" is only known while the profession is open; otherwise the names come from the
+-- last time it was read, with met = nil.
+local REQ_KIND = { [0] = "near", [1] = "tool", [2] = "area" }
+function Recipes:Requirements(recipeID)
+    local rec = ns.db.recipes[recipeID]
+    local T = C_TradeSkillUI
+    if T and T.GetRecipeRequirements and rec and self.currentProfession == rec.prof then
+        local ok, list = pcall(T.GetRecipeRequirements, recipeID)
+        if ok and type(list) == "table" then
+            local out, names = {}, {}
+            for _, r in ipairs(list) do
+                if ns.Readable(r.name) and r.name then
+                    out[#out + 1] = { name = r.name, met = r.met and true or false, kind = REQ_KIND[r.type] or "near" }
+                    names[#names + 1] = { name = r.name, kind = out[#out].kind }
+                end
+            end
+            rec.needs = #names > 0 and names or false -- remember for when the profession is closed
+            return #out > 0 and out or nil
+        end
+    end
+    if rec and rec.needs then
+        local out = {}
+        for _, n in ipairs(rec.needs) do out[#out + 1] = { name = n.name, kind = n.kind } end
+        return out
+    end
+end
+
+-- "Needs nearby: Anvil" in green (met), red (not met) or grey (unknown: profession closed)
+function Recipes:RequirementsText(recipeID)
+    local list = self:Requirements(recipeID)
+    if not list then return nil, true end
+    local parts, allMet = {}, true
+    for _, r in ipairs(list) do
+        local col = (r.met == true and "|cff66ff66") or (r.met == false and "|cffff6666") or "|cffc8c8c8"
+        if r.met ~= true then allMet = false end
+        local label = (r.kind == "tool" and "carry ") or (r.kind == "area" and "be in ") or "near "
+        parts[#parts + 1] = "|cff9a9a9a" .. label .. "|r" .. col .. r.name .. (r.met == false and " (not here)" or "") .. "|r"
+    end
+    return "Needs: " .. table.concat(parts, ", "), allMet
+end
+
 function Recipes:FixProfessions(c, actual)
     if not (c and c.professions) then return 0 end
     local changed = 0

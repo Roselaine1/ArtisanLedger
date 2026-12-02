@@ -1648,6 +1648,40 @@ do
     L.state.selected = nil
 end
 
+-- ===== 2.8.1: what a recipe needs nearby
+do
+    local L, main = ns.Ledger, _G.ArtisanLedgerMain
+    L:Show()
+    local d = main.detail
+    ns.db.recipes[8601] = { n = "Cured Rugged Hide", prof = 165, out = 15407, r = { { id = 8171, q = 1 } } }
+    ns.db.recipes[8602] = { n = "Rugged Armor Kit", prof = 165, out = 15564, r = { { id = 8170, q = 4 } } }
+    local savedLW = ns.char.professions[165]
+    ns.char.professions[165] = { name = "Leatherworking", skill = 300, max = 300, known = { [8601] = true, [8602] = true }, unknown = {} }
+    local near = false
+    C_TradeSkillUI.GetRecipeRequirements = function(id)
+        if id == 8601 then return { { name = "Tanning Rack", met = near, type = 0 } } end
+        return {}
+    end
+    ns.Recipes.currentProfession = 165
+    local txt, ok = ns.Recipes:RequirementsText(8601)
+    assert(txt:find("Tanning Rack") and txt:find("not here"), "not near: red, says so") eq(ok, false, "not met")
+    near = true
+    txt, ok = ns.Recipes:RequirementsText(8601)
+    assert(txt:find("66ff66Tanning Rack"), "near: green") eq(ok, true, "met")
+    eq(ns.Recipes:RequirementsText(8602), nil, "nothing needed, nothing shown")
+    -- on the recipe page, beside the craft button
+    L:Click({ id = 8601, rec = ns.db.recipes[8601], est = ns.Recipes:Estimate(8601) }, "LeftButton")
+    L:Refresh()
+    assert(d.status:GetText():find("Tanning Rack"), "shown beside the craft button")
+    -- profession closed: the name is remembered, shown without a verdict
+    ns.Recipes.currentProfession = nil
+    txt = ns.Recipes:RequirementsText(8601)
+    assert(txt and txt:find("c8c8c8Tanning Rack") and not txt:find("not here"), "closed: remembered, grey")
+    C_TradeSkillUI.GetRecipeRequirements = nil
+    ns.char.professions[165] = savedLW
+    L.state.selected = nil
+end
+
 -- ===== 2.2: auction scans shared with StealthCombatUI
 do
     fire("AUCTION_HOUSE_CLOSED")

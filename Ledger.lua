@@ -399,6 +399,7 @@ function L:Build()
     f.pane = CreateFrame("Frame", nil, f)
     f.pane:SetPoint("TOPLEFT", PAD + LIST_W + 16, -92)
     f.pane:SetPoint("BOTTOMRIGHT", -PAD, 54)
+    self:WatchRequirements()
     self:BuildOverview()
     self:BuildLevel()
     self:BuildDetail()
@@ -1049,11 +1050,34 @@ function L:FillDetail()
     d.addList.label:SetText(learn and "Add materials to list" or "Add to shopping list")
     local onList = ns.Shopping:RecipeCrafts(sel.id)
     d.onList:SetText(onList and ("|cffffd100On your shopping list: x" .. onList .. "|r") or "")
-    if learn then d.status:SetText("")
-    elseif not open then d.status:SetText("")
-    elseif nNow == 0 then d.status:SetText("|cffff9933Missing materials in your bags|r")
-    else d.status:SetText("") end
+    self:FillStatus()
     return true
+end
+
+-- The line beside the craft button: what the recipe needs nearby (live) and missing materials
+function L:FillStatus()
+    local d = f and f.detail
+    local sel = state.selected
+    if not (d and sel and not sel.learn) then if d then d.status:SetText("") end return end
+    local rec = ns.db.recipes[sel.id]
+    if not rec then d.status:SetText("") return end
+    local open = ns.Recipes.currentProfession == rec.prof
+    local bits = {}
+    local needs = ns.Recipes:RequirementsText(sel.id)
+    if needs then bits[#bits + 1] = needs end
+    if open and (ns.UI.Craftable(sel.id) or 0) == 0 then bits[#bits + 1] = "|cffff9933missing materials|r" end
+    d.status:SetText(table.concat(bits, "   "))
+end
+
+-- while a recipe that needs something nearby is open, keep its line current as you move
+local reqTicker
+function L:WatchRequirements()
+    if reqTicker or not C_Timer.NewTicker then return end
+    reqTicker = C_Timer.NewTicker(1, function()
+        if not (f and f:IsShown() and f.detail:IsShown() and state.selected) then return end
+        local rec = ns.db.recipes[state.selected.id]
+        if rec and rec.needs and ns.Recipes.currentProfession == rec.prof then L:FillStatus() end
+    end)
 end
 
 function L:CraftNext()
