@@ -1327,6 +1327,18 @@ do
     local ne = ns.UI.EditBox(UIParent, 100, 20, "hint")
     eq(styledE, ne, "a new text box is styled straight away")
     ns.UI.StyleButton, ns.UI.StyleEdit = origB, origE
+    -- a look set after creation shows up as soon as the button is shown
+    local gb = ns.UI.Button(UIParent, "ghost", 40, 20)
+    local alpha
+    gb.SetBackdropColor = function(_, r, g2, bl, a) alpha = a end
+    gb.kind = "ghost"
+    gb:Hide() gb:Show()
+    assert(alpha and alpha < 0.3, "ghost look applied when shown")
+    local tb = ns.UI:SetKind(ns.UI.Button(UIParent, "tab", 40, 20), "tab")
+    tb.selected = true ns.UI:StyleButton(tb)
+    eq(tb.underline._shown, true, "selected tab is underlined")
+    tb.selected = false ns.UI:StyleButton(tb)
+    eq(tb.underline._shown, false, "unselected tab isn't")
     local colored = {}
     for _, b in ipairs(main.lvl.boxes) do
         local orig = b.SetBackdropColor

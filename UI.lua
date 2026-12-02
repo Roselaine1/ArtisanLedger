@@ -121,19 +121,55 @@ local function button(parent, label, w, h)
     b:SetScript("OnLeave", function(self) self.hover = false UI:StyleButton(self) end)
     UI.buttons = UI.buttons or {}
     UI.buttons[#UI.buttons + 1] = b
-    -- style it now: an unstyled backdrop is plain white until something restyles it (a hover)
+    -- style it now (an unstyled backdrop is plain white), and again whenever it's shown, so a look
+    -- set after creation (b.kind = "ghost") is always applied
     UI:StyleButton(b)
+    b:HookScript("OnShow", function(self) UI:StyleButton(self) end)
     return b
 end
 
+-- Button looks (b.kind):
+--   nil / "primary": filled with the theme's accent, for doing things (Craft)
+--   "ghost": a light outline, for everything secondary (More, Farm, Clear...)
+--   "tab": just the label, underlined in the accent when selected (professions, filters)
 function UI:StyleButton(b)
     local t = self.theme or ns.Themes.list.Default
-    local a = t.accent
-    local mul = (b.selected and 1.0) or (b.hover and not b.disabled and 0.8) or 0.45
-    b:SetBackdropColor(a[1] * mul, a[2] * mul, a[3] * mul, 0.92)
-    local br = t.border
-    b:SetBackdropBorderColor(br[1], br[2], br[3], b.selected and 1 or 0.6)
-    b.label:SetTextColor(t.text[1], t.text[2], t.text[3], b.disabled and 0.4 or 1)
+    local a, br, tx = t.accent, t.border, t.text
+    local on, hover, off = b.selected, b.hover and not b.disabled, b.disabled
+    if b.kind == "tab" then
+        b:SetBackdropColor(a[1], a[2], a[3], hover and 0.12 or 0)
+        b:SetBackdropBorderColor(0, 0, 0, 0)
+        if b.sheen then b.sheen:Hide() end
+        if not b.underline then
+            b.underline = b:CreateTexture(nil, "OVERLAY")
+            b.underline:SetPoint("BOTTOMLEFT", 6, 0) b.underline:SetPoint("BOTTOMRIGHT", -6, 0) b.underline:SetHeight(2)
+            b.underline:SetTexture("Interface\\Buttons\\WHITE8X8")
+        end
+        b.underline:SetVertexColor(br[1], br[2], br[3], 1)
+        b.underline:SetShown(on and true or false)
+        local c = on and t.titleColor or tx
+        b.label:SetTextColor(c[1], c[2], c[3], off and 0.35 or (on and 1) or (hover and 0.95) or 0.62)
+        return
+    end
+    if b.kind == "ghost" then
+        b:SetBackdropColor(a[1] * 0.5, a[2] * 0.5, a[3] * 0.5, (on and 0.55) or (hover and 0.4) or 0.14)
+        b:SetBackdropBorderColor(br[1], br[2], br[3], (on or hover) and 0.75 or 0.32)
+        if b.sheen then b.sheen:SetShown(hover and true or false) end
+        b.label:SetTextColor(tx[1], tx[2], tx[3], off and 0.35 or ((on or hover) and 1 or 0.82))
+        return
+    end
+    local mul = (on and 1.0) or (hover and 0.85) or 0.6
+    b:SetBackdropColor(a[1] * mul, a[2] * mul, a[3] * mul, off and 0.45 or 0.95)
+    b:SetBackdropBorderColor(br[1], br[2], br[3], off and 0.3 or 0.9)
+    if b.sheen then b.sheen:Show() end
+    b.label:SetTextColor(tx[1], tx[2], tx[3], off and 0.4 or 1)
+end
+
+-- Set a button's look and restyle it
+function UI:SetKind(b, kind)
+    b.kind = kind
+    self:StyleButton(b)
+    return b
 end
 
 local function setDisabled(b, off)

@@ -50,7 +50,7 @@ function S:Build()
     p.headers = {}
     ns.Skin:Decorate(p, { noArt = true, noCorners = true })
     p.title = text(p, 15) p.title:SetPoint("TOPLEFT", 12, -10) p.title:SetText("Ledger")
-    p.open = button(p, "Open ledger", 92, 20) p.open:SetPoint("TOPRIGHT", -8, -7)
+    p.open = button(p, "Open ledger", 92, 20) p.open:SetPoint("TOPRIGHT", -8, -7) p.open.kind = "ghost"
     p.open:SetScript("OnClick", function() ns.Ledger:Show() end)
     p.session = text(p, 10) p.session:SetPoint("TOPLEFT", p.title, "BOTTOMLEFT", 0, -3)
 
@@ -78,7 +78,7 @@ function S:Build()
     p.craft1:SetScript("OnClick", function() S:Craft(1) end)
     p.craftAll = button(p, "Craft all", 96, 22) p.craftAll:SetPoint("LEFT", p.craft1, "RIGHT", 6, 0)
     p.craftAll:SetScript("OnClick", function() S:Craft(true) end)
-    p.add = button(p, "+ List", 70, 22) p.add:SetPoint("LEFT", p.craftAll, "RIGHT", 6, 0)
+    p.add = button(p, "+ List", 70, 22) p.add:SetPoint("LEFT", p.craftAll, "RIGHT", 6, 0) p.add.kind = "ghost"
     p.add:HookScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:AddLine("Add one craft's materials to your shopping list", 1, 1, 1, true)

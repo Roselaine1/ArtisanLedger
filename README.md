@@ -12,6 +12,11 @@ Your settings and character data live in `WTF\...\SavedVariables`, not in this f
 
 Without GitHub Desktop: download `ArtisanLedger-v….zip` from the [latest release](https://github.com/Roselaine1/ArtisanLedger/releases/latest) and unzip it so the `ArtisanLedger` folder lands in `_forever_\Interface\AddOns`.
 
+## What's new in 2.7: calmer look
+
+- **Three kinds of buttons, so the eye goes to the right place:** professions and filters are tabs (just the name, underlined when picked); secondary buttons (More, Options, Farm, Clear, Add to shopping list, targets) are light outlines; only the ones that do something (Craft 1, Craft all, Craft next, the next-step Craft) are filled.
+- **Section headers** are a soft wash with a hairline that fades to the right instead of solid bars, the number boxes are lighter, row stripes are fainter, and the footer no longer spells out the click hints (they're in each row's tooltip).
+
 ## What's new in 2.6: fewer clicks
 
 - **Level up, one click a step.** Under the totals: "Next: 11x Bolt of Linen Cloth (30-39)" and a **Craft** button for as many as you can make now. When you skill past a step, the next one takes its place (or tells you to train, or to learn the recipe first).

@@ -408,7 +408,7 @@ function Shop:BuildPanel()
     ns.Skin:Decorate(p, { noArt = true, noCorners = true })
     p.title = UI.Text(p, 15) p.title:SetPoint("TOPLEFT", 14, -12) p.title:SetText("Shopping list")
     p.sum = UI.Text(p, 11, "RIGHT") p.sum:SetPoint("TOPRIGHT", -40, -14)
-    p.close = UI.Button(p, "X", 22, 22) p.close:SetPoint("TOPRIGHT", -8, -8)
+    p.close = UI.Button(p, "X", 22, 22) p.close:SetPoint("TOPRIGHT", -8, -8) p.close.kind = "ghost"
     p.close:SetScript("OnClick", function() p:Hide() end)
 
     -- the item being shopped
@@ -423,9 +423,9 @@ function Shop:BuildPanel()
     p.buy:SetScript("OnClick", function()
         if cur.state == "quoted" then Shop:Confirm() else Shop:Buy() end
     end)
-    p.skip = UI.Button(p, "Skip", 70, 26) p.skip:SetPoint("LEFT", p.buy, "RIGHT", 6, 0)
+    p.skip = UI.Button(p, "Skip", 70, 26) p.skip:SetPoint("LEFT", p.buy, "RIGHT", 6, 0) p.skip.kind = "ghost"
     p.skip:SetScript("OnClick", function() if cur.state == "quoted" then Shop:CancelQuote() else Shop:Skip() end end)
-    p.again = UI.Button(p, "Search again", 110, 26) p.again:SetPoint("LEFT", p.skip, "RIGHT", 6, 0)
+    p.again = UI.Button(p, "Search again", 110, 26) p.again:SetPoint("LEFT", p.skip, "RIGHT", 6, 0) p.again.kind = "ghost"
     p.again:SetScript("OnClick", function() if cur.id then Shop:Search(cur.id) end end)
 
     -- everything on the list
@@ -464,12 +464,12 @@ function Shop:BuildPanel()
         p.rows[i] = r
     end
     p.more = UI.Text(p, 10) p.more:SetPoint("TOPLEFT", 14, -192 - ROWS * 26 - 2)
-    p.clear = UI.Button(p, "Clear list", 90, 22) p.clear:SetPoint("BOTTOMLEFT", 14, 12)
+    p.clear = UI.Button(p, "Clear list", 90, 22) p.clear:SetPoint("BOTTOMLEFT", 14, 12) p.clear.kind = "ghost"
     p.clear:SetScript("OnClick", function()
         if ns.Options and ns.Options.Confirm then ns.Options:Confirm("Clear the whole shopping list?", function() Shop:Clear() end)
         else Shop:Clear() end
     end)
-    p.open = UI.Button(p, "Open ledger", 110, 22) p.open:SetPoint("BOTTOMRIGHT", -14, 12)
+    p.open = UI.Button(p, "Open ledger", 110, 22) p.open:SetPoint("BOTTOMRIGHT", -14, 12) p.open.kind = "ghost"
     p.open:SetScript("OnClick", function() if ns.Ledger then ns.Ledger:Show() end end)
     p:Hide()
     panel = p

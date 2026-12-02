@@ -106,7 +106,7 @@ local function build()
     panel.title = ns.UI.Text(panel, 14) panel.title:SetPoint("TOPLEFT", 14, -12)
     panel.title:SetText("Your characters need")
     panel.title:SetTextColor(T.titleColor[1], T.titleColor[2], T.titleColor[3])
-    panel.close = ns.UI.Button(panel, "X", 22, 20) panel.close:SetPoint("TOPRIGHT", -8, -8)
+    panel.close = ns.UI.Button(panel, "X", 22, 20) panel.close:SetPoint("TOPRIGHT", -8, -8) ns.UI:SetKind(panel.close, "ghost")
     panel.close:SetScript("OnClick", function() panel:Hide() MH.dismissed = true end)
     panel.rows = {}
     for i = 1, ROWS do
@@ -117,7 +117,7 @@ local function build()
         r.icon = r:CreateTexture(nil, "ARTWORK") r.icon:SetSize(20, 20) r.icon:SetPoint("LEFT", 2, 0)
         r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         r.l = ns.UI.Text(r, 12) r.l:SetPoint("LEFT", r.icon, "RIGHT", 6, 0) r.l:SetPoint("RIGHT", -62, 0) r.l:SetWordWrap(false)
-        r.send = ns.UI.Button(r, "Send", 54, 20) r.send:SetPoint("RIGHT", 0, 0)
+        r.send = ns.UI.Button(r, "Send", 54, 20) r.send:SetPoint("RIGHT", 0, 0) ns.UI:SetKind(r.send, "ghost")
         r.send:SetScript("OnClick", function(self) local w = self:GetParent().w if w then MH:Fill(w) end end)
         r:SetScript("OnEnter", function(self)
             local w = self.w

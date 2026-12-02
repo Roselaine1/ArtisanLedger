@@ -93,7 +93,7 @@ local function matRow(parent, h)
     c[3]:ClearAllPoints() c[3]:SetPoint("LEFT", c[2], "RIGHT", GAP, 0)
     c[4]:ClearAllPoints() c[4]:SetPoint("LEFT", c[3], "RIGHT", GAP, 0) c[4]:SetPoint("RIGHT", r, "RIGHT", -8, 0)
     c[4]:SetJustifyH("LEFT") c[4]:SetWordWrap(false)
-    r.farm = button(r, "Farm", 52, 20) r.farm:SetPoint("CENTER", c[3], "CENTER")
+    r.farm = button(r, "Farm", 52, 20) r.farm:SetPoint("CENTER", c[3], "CENTER") r.farm.kind = "ghost"
     r.farm:SetScript("OnClick", function(self) local e = self:GetParent().e if e then ns.Farm:Start(e.id) end end)
     r.farm:HookScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP") GameTooltip:AddLine("Start a farm run: route, spots and items per hour", 1, 1, 1, true) GameTooltip:Show()
@@ -307,13 +307,13 @@ function L:Build()
     f.skillBar:SetMinMaxValues(0, 300)
     f.skillBar.bg = f.skillBar:CreateTexture(nil, "BACKGROUND") f.skillBar.bg:SetAllPoints() f.skillBar.bg:SetColorTexture(0, 0, 0, 0.7)
     f.skillBar.text = text(f.skillBar, 11, "CENTER") f.skillBar.text:SetPoint("CENTER")
-    f.close = button(f, "X", 24, 24) f.close:SetPoint("TOPRIGHT", -32, -13)
+    f.close = button(f, "X", 24, 24) f.close:SetPoint("TOPRIGHT", -32, -13) f.close.kind = "ghost"
     f.close:SetScript("OnClick", function() f:Hide() end)
-    f.opts = button(f, "Options", 76, 24) f.opts:SetPoint("RIGHT", f.close, "LEFT", -6, 0)
+    f.opts = button(f, "Options", 76, 24) f.opts:SetPoint("RIGHT", f.close, "LEFT", -6, 0) f.opts.kind = "ghost"
     f.opts:SetScript("OnClick", function() ns.Options:Toggle() end)
-    f.more = button(f, "More...", 76, 24) f.more:SetPoint("RIGHT", f.opts, "LEFT", -6, 0)
+    f.more = button(f, "More...", 76, 24) f.more:SetPoint("RIGHT", f.opts, "LEFT", -6, 0) f.more.kind = "ghost"
     -- while the ledger is your crafting window: get Blizzard's window back for this visit
-    f.blizz = button(f, "Blizzard window", 120, 24) f.blizz:SetPoint("RIGHT", f.more, "LEFT", -6, 0)
+    f.blizz = button(f, "Blizzard window", 120, 24) f.blizz:SetPoint("RIGHT", f.more, "LEFT", -6, 0) f.blizz.kind = "ghost"
     f.blizz:SetScript("OnClick", function() ns.Craft:UseBlizzard() end)
     f.blizz:HookScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
@@ -352,10 +352,13 @@ function L:Build()
     f.filters = {}
     local fx = PAD
     for _, fl in ipairs(FILTERS) do
-        local w = fl.w or FILTER_W[fl.key] or 90
-        local b = button(f, fl.label, w, 24)
-        b:SetPoint("TOPLEFT", fx, -92)
-        fx = fx + w + 4
+        local b = button(f, fl.label, 90, 26)
+        b.kind = "tab"
+        local w = math.max(60, math.floor((b.label:GetStringWidth() or 60) + 22))
+        if w > 200 then w = fl.w or FILTER_W[fl.key] or 90 end -- (no real font metrics)
+        b:SetWidth(w)
+        b:SetPoint("TOPLEFT", fx, -90)
+        fx = fx + w + 2
         b:SetScript("OnClick", function() state.filter = fl.key state.offset = 0 L:Refresh() end)
         b:HookScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_BOTTOM") GameTooltip:AddLine(fl.tip, 1, 1, 1, true) GameTooltip:Show()
@@ -410,7 +413,7 @@ function L:Build()
     f.news:SetScript("OnEnter", function(self) L:NewsTooltip(self) end)
     f.news:SetScript("OnLeave", function() GameTooltip:Hide() end)
     f.hint = text(f, 11, "RIGHT") f.hint:SetPoint("BOTTOMRIGHT", -40, 20)
-    f.hint:SetText("|cff9a9a9a" .. K("Click") .. " a recipe for everything about it   " .. K("Right-click") .. " set a price   " .. K("Ctrl-click") .. " preview|r")
+    f.hint:SetText("") -- the click hints are in each row's tooltip
 
     -- resize grip
     f.grip = CreateFrame("Button", nil, f)
@@ -469,7 +472,7 @@ function L:BuildOverview()
     o.learn = section(o, "Worth learning")
     o.learn.right:SetText("profit if learned")
     o.shop = section(o, "Shopping list")
-    o.shopClear = button(o.shop, "Clear", 56, 20) o.shopClear:SetPoint("RIGHT", -8, 0)
+    o.shopClear = button(o.shop, "Clear", 56, 20) o.shopClear:SetPoint("RIGHT", -8, 0) o.shopClear.kind = "ghost"
     o.shopClear:SetScript("OnClick", function() ns.Options:Confirm("Clear the shopping list?", function() ns.Shopping:Clear() end) end)
     o.craftNext = button(o.shop, "Craft next", 170, 20) o.craftNext:SetPoint("RIGHT", o.shopClear, "LEFT", -8, 0)
     o.craftNext:SetScript("OnClick", function() L:CraftNext() end)
@@ -621,6 +624,7 @@ function L:BuildLevel()
     v.targets = {}
     for i, t in ipairs(ns.Leveling.TARGETS) do
         local b = button(v.head, "to " .. t, 62, 20)
+        b.kind = "ghost"
         b:SetPoint("RIGHT", v.head, "RIGHT", -8 - (#ns.Leveling.TARGETS - i) * 66, 0)
         b:SetScript("OnClick", function()
             local prof = levelProf()
@@ -654,7 +658,7 @@ function L:BuildLevel()
         ns.UI:Craft({ id = st.id, rec = st.rec or ns.db.recipes[st.id] }, self.count)
     end)
     v.mats = section(v, "Materials")
-    v.add = button(v.mats, "Add to shopping list", 150, 20) v.add:SetPoint("RIGHT", -8, 0)
+    v.add = button(v.mats, "Add to shopping list", 150, 20) v.add:SetPoint("RIGHT", -8, 0) v.add.kind = "ghost"
     v.add:SetScript("OnClick", function()
         local g = L:Guide()
         if not g then return end
@@ -841,7 +845,7 @@ function L:BuildDetail()
     d:SetAllPoints()
     d:Hide()
     f.detail = d
-    d.back = button(d, "< Overview", 100, 22) d.back:SetPoint("TOPRIGHT", 0, 0)
+    d.back = button(d, "< Overview", 100, 22) d.back:SetPoint("TOPRIGHT", 0, 0) d.back.kind = "ghost"
     d.back:SetScript("OnClick", function() state.selected = nil L:Refresh() end)
     d.icon = d:CreateTexture(nil, "ARTWORK") d.icon:SetSize(52, 52) d.icon:SetPoint("TOPLEFT", 0, 0)
     d.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -884,9 +888,9 @@ function L:BuildDetail()
     d.craft1:SetScript("OnClick", function() L:Craft(1) end)
     d.craftAll = button(d, "Craft all", 130, 30)
     d.craftAll:SetScript("OnClick", function() L:Craft(true) end)
-    d.addList = button(d, "Add to shopping list", 170, 30)
+    d.addList = button(d, "Add to shopping list", 170, 30) d.addList.kind = "ghost"
     d.addList:SetScript("OnClick", function() L:AddSelected() end)
-    d.minus = button(d, "-", 26, 30) d.plus = button(d, "+", 26, 30)
+    d.minus = button(d, "-", 26, 30) d.plus = button(d, "+", 26, 30) d.minus.kind = "ghost" d.plus.kind = "ghost"
     d.qtyText = text(d, 14, "CENTER") d.qtyText:SetWidth(40)
     d.minus:SetScript("OnClick", function() state.qty = math.max(1, state.qty - (IsShiftKeyDown() and 5 or 1)) L:Refresh(true) end)
     d.plus:SetScript("OnClick", function() state.qty = state.qty + (IsShiftKeyDown() and 5 or 1) L:Refresh(true) end)
@@ -1218,8 +1222,11 @@ function L:ApplyTheme()
     f.scroll:SetColorTexture(br[1], br[2], br[3], 0.8)
     for _, h in ipairs(f.lh) do h.t:SetTextColor(t.titleColor[1], t.titleColor[2], t.titleColor[3]) end
     for _, s in ipairs(self.sections or {}) do
-        s.bg:SetColorTexture(a[1] * 0.35, a[2] * 0.35, a[3] * 0.35, 0.75)
-        s.line:SetColorTexture(br[1], br[2], br[3], 0.6)
+        -- a soft wash that fades out to the right, and a hairline that does the same
+        s.bg:SetTexture("Interface\\Buttons\\WHITE8X8")
+        s.bg:SetGradient("HORIZONTAL", CreateColor(a[1] * 0.45, a[2] * 0.45, a[3] * 0.45, 0.55), CreateColor(a[1] * 0.2, a[2] * 0.2, a[3] * 0.2, 0))
+        s.line:SetTexture("Interface\\Buttons\\WHITE8X8")
+        s.line:SetGradient("HORIZONTAL", CreateColor(br[1], br[2], br[3], 0.85), CreateColor(br[1], br[2], br[3], 0.05))
         s.label:SetTextColor(t.titleColor[1], t.titleColor[2], t.titleColor[3])
     end
     for i, r in ipairs(self.rows or {}) do
@@ -1229,11 +1236,11 @@ function L:ApplyTheme()
         r.name:SetTextColor(t.text[1], t.text[2], t.text[3])
     end
     for _, b in ipairs(f.detail.boxes) do
-        b:SetBackdropColor(0, 0, 0, 0.6) b:SetBackdropBorderColor(br[1], br[2], br[3], 0.45)
+        b:SetBackdropColor(0, 0, 0, 0.42) b:SetBackdropBorderColor(br[1], br[2], br[3], 0.22)
         b.l:SetTextColor(0.7, 0.7, 0.7)
     end
     for _, b in ipairs(f.lvl.boxes) do
-        b:SetBackdropColor(0, 0, 0, 0.6) b:SetBackdropBorderColor(br[1], br[2], br[3], 0.45)
+        b:SetBackdropColor(0, 0, 0, 0.42) b:SetBackdropBorderColor(br[1], br[2], br[3], 0.22)
         b.k:SetTextColor(0.7, 0.7, 0.7)
     end
     for _, b in ipairs(ns.UI.buttons or {}) do ns.UI:StyleButton(b) end
@@ -1243,7 +1250,7 @@ end
 
 local function stripe(r, i)
     local t = T()
-    if i % 2 == 0 then r.bg:SetColorTexture(1, 1, 1, 0.04) else r.bg:SetColorTexture(0, 0, 0, 0) end
+    if i % 2 == 0 then r.bg:SetColorTexture(1, 1, 1, 0.025) else r.bg:SetColorTexture(0, 0, 0, 0) end
 end
 
 function L:Refresh(keep)
@@ -1262,7 +1269,8 @@ function L:Refresh(keep)
     for i, c in ipairs(chips) do
         local b = f.chips[i]
         if not b then
-            b = button(f, "", 100, 24)
+            b = button(f, "", 100, 26)
+            b.kind = "tab"
             f.chips[i] = b
         end
         b.label:SetText(c.label)
