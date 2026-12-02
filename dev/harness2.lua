@@ -142,7 +142,7 @@ ArtisanLedgerDB = { characters = { ["Player-Realm"] = { professions = { [1] = { 
                                    ["Player-1111-00FF00AA"] = { name = "Alt", professions = { [333] = { name = "Enchanting", known = {}, unknown = {} } }, log = {}, totals = { crafts = 2, cost = 100, value = 300 } } } }
 local registered
 Settings = { RegisterCanvasLayoutCategory = function(c, n) registered = n return {} end, RegisterAddOnCategory = function() end }
-for _, f in ipairs({ "Core.lua", "Themes.lua", "Prices.lua", "Recipes.lua", "Tracker.lua", "Market.lua", "RepData.lua", "Reputation.lua", "SourceData.lua", "Sources.lua", "Disenchant.lua", "Gold.lua", "Bank.lua", "Alts.lua", "Materials.lua", "Farm.lua", "Leveling.lua", "Skin.lua", "History.lua", "UI.lua", "Craft.lua", "Shopping.lua", "Ledger.lua", "Side.lua", "Anim.lua", "Options.lua", "Minimap.lua", "API.lua" }) do
+for _, f in ipairs({ "Core.lua", "Themes.lua", "Prices.lua", "Recipes.lua", "Tracker.lua", "Market.lua", "RepData.lua", "Reputation.lua", "SourceData.lua", "Sources.lua", "Disenchant.lua", "Gold.lua", "Bank.lua", "Alts.lua", "Materials.lua", "Farm.lua", "Leveling.lua", "Skin.lua", "History.lua", "UI.lua", "Craft.lua", "Shopping.lua", "Mail.lua", "Ledger.lua", "Side.lua", "Anim.lua", "Options.lua", "Minimap.lua", "API.lua" }) do
     assert(loadfile(dir .. f))("ArtisanLedger", ns)
 end
 local fire = function(e, ...) eventScripts(nil, e, ...) end
@@ -1504,6 +1504,91 @@ do
     eq(M:ReadyCount(), 1, "ready after the cooldown")
     C_TradeSkillUI.GetRecipeCooldown = nil
     ns.char.cooldowns = nil
+end
+
+-- ===== 2.6: craft next step, craft queue, mail to alts
+do
+    local craftedNow
+    local oldCraft = C_TradeSkillUI.CraftRecipe
+    C_TradeSkillUI.CraftRecipe = function(id, n) craftedNow = { id, n } end
+    C_TradeSkillUI.IsTradeSkillReady = function() return true end
+    ns.db.settings.confirmCraft = 0
+    -- queue: recipes on the shopping list, next batch you can make in the open profession
+    ns.db.recipes[8301] = { n = "Bolt of Linen Cloth", prof = 197, out = 2996, r = { { id = 2589, q = 2 } } }
+    ns.db.recipes[8302] = { n = "Rugged Armor Kit", prof = 165, out = 15564, r = { { id = 8170, q = 4 } } }
+    ns.char.shopping = { recipes = { [8301] = 10, [8302] = 3 }, items = {} }
+    ns.Recipes.currentProfession = 197
+    local rid, n = ns.Shopping:NextCraft()
+    eq(rid, 8301, "next queued craft is in the open profession") eq(n, 4, "as many as you can make, up to the queue")
+    eq(ns.Shopping:QueuedCrafts(), 13, "crafts queued")
+    ns.Ledger:CraftNext()
+    eq(craftedNow and craftedNow[1], 8301, "Craft next crafts it") eq(craftedNow[2], 4, "the whole batch")
+    ns.Recipes.currentProfession = nil
+    local none, why = ns.Shopping:NextCraft()
+    eq(none, nil, "nothing to craft with no profession open") assert(why:find("Open"), "says to open the profession")
+    -- the overview button appears with a queue
+    local L, main = ns.Ledger, _G.ArtisanLedgerMain
+    ns.Recipes.currentProfession = 197
+    L.state.filter = "profit" L.state.selected = nil L:Refresh()
+    eq(main.over.craftNext._shown, true, "Craft next button shown")
+    assert(main.over.craftNext.label:GetText():find("Bolt of Linen"), "button names the next craft")
+    ns.char.shopping = { recipes = {}, items = {} }
+    L:Refresh()
+    eq(main.over.craftNext._shown, false, "hidden with nothing queued")
+
+    -- Level up: next step with a Craft button
+    local saved = ns.char.professions[197]
+    ns.db.recipes[8101] = { n = "Bolt of Linen Cloth", prof = 197, out = 2996, r = { { id = 2589, q = 2 } } }
+    ns.char.professions[197] = { name = "Tailoring", skill = 30, max = 75, known = { [8101] = true }, unknown = {} }
+    ns.cdb.levelTarget = { [197] = 52 }
+    L.state.filter = "level" L.state.prof = 197 L:Refresh()
+    local go = main.lvl.next.go
+    eq(go.label:GetText(), "Craft 4", "next step: as many as you can make now")
+    craftedNow = nil
+    go:GetScript("OnClick")(go)
+    eq(craftedNow and craftedNow[1], 8101, "crafts the step's recipe") eq(craftedNow[2], 4, "that many")
+    ns.Recipes.currentProfession = 165
+    L:Refresh()
+    eq(go.label:GetText(), "Open the profession", "says to open the profession") eq(go.disabled, true, "and is off")
+    ns.char.professions[197] = saved
+    ns.cdb.levelTarget = nil
+    L.state.filter = "profit" L.state.prof = nil
+    ns.Recipes.currentProfession = nil
+    C_TradeSkillUI.CraftRecipe = oldCraft
+
+    -- mail: an alt needs Linen Cloth that you carry
+    local alt = { name = "Rose Elaine", faction = ns.char.faction, shopping = { recipes = {}, items = { [2589] = 15 } }, bags = { items = {} }, bank = { items = {} } }
+    ns.db.characters["Forever|Rose Elaine"] = alt
+    local oldCount = C_Item.GetItemCount
+    C_Item.GetItemCount = function(id) return id == 2589 and 30 or 0 end
+    local wants = ns.MailHelp:Wants()
+    eq(#wants, 1, "one thing to send") eq(wants[1].who, "Rose Elaine", "to the alt") eq(wants[1].missing, 15, "what they still need")
+    -- fill the mail: picks the 20 stack (closest to 15), not 10 + 20
+    local bagSlots = { [0] = { [1] = { itemID = 2589, stackCount = 10 }, [2] = { itemID = 2589, stackCount = 20 } } }
+    local picked, attached = {}, {}
+    C_Container.GetContainerNumSlots = function(b) return b == 0 and 2 or 0 end
+    C_Container.GetContainerItemInfo = function(b, sl) return bagSlots[b] and bagSlots[b][sl] end
+    C_Container.PickupContainerItem = function(b, sl) picked[#picked + 1] = bagSlots[b][sl].stackCount end
+    ClickSendMailItemButton = function(i) attached[i] = true end
+    GetSendMailItem = function(i) return attached[i] and "x" or nil end
+    CursorHasItem = function() return false end
+    local to
+    SendMailFrame = newWidget("Frame") SendMailFrame:Show()
+    SendMailNameEditBox = { GetText = function() return to or "" end, SetText = function(_, t) to = t end }
+    SendMailSubjectEditBox = { GetText = function() return "" end, SetText = function() end }
+    local sent = ns.MailHelp:Fill(wants[1])
+    eq(to, "Rose Elaine", "recipient filled") eq(sent, 20, "sent the one stack that covers it")
+    eq(#picked, 1, "one stack picked")
+    -- the panel shows at the mailbox
+    MailFrame = newWidget("Frame") MailFrame:Show() MailFrame.IsShown = function() return true end
+    attached, to = {}, nil
+    fire("MAIL_SHOW")
+    eq(_G.ArtisanLedgerMailHelp._shown, true, "panel beside the mailbox")
+    fire("MAIL_CLOSED")
+    eq(_G.ArtisanLedgerMailHelp._shown, false, "hides with the mailbox")
+    ns.db.characters["Forever|Rose Elaine"] = nil
+    C_Item.GetItemCount = oldCount
+    MailFrame, SendMailFrame = nil, nil
 end
 
 -- ===== 2.2: auction scans shared with StealthCombatUI

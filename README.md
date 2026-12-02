@@ -12,6 +12,12 @@ Your settings and character data live in `WTF\...\SavedVariables`, not in this f
 
 Without GitHub Desktop: download `ArtisanLedger-v….zip` from the [latest release](https://github.com/Roselaine1/ArtisanLedger/releases/latest) and unzip it so the `ArtisanLedger` folder lands in `_forever_\Interface\AddOns`.
 
+## What's new in 2.6: fewer clicks
+
+- **Level up, one click a step.** Under the totals: "Next: 11x Bolt of Linen Cloth (30-39)" and a **Craft** button for as many as you can make now. When you skill past a step, the next one takes its place (or tells you to train, or to learn the recipe first).
+- **Craft queue.** Recipes on your shopping list are your queue: **Craft next** (on the shopping list) crafts the next batch you can make in the open profession, one click per batch.
+- **Send materials to your alts.** At the mailbox, a panel lists what your other characters still need (from their shopping lists) that you're carrying. **Send** fills the mail with the recipient and the stacks closest to what's needed; you press Send.
+
 ## What's new in 2.5: what sells, what pays, what moved
 
 - **Does it sell?** Every full scan counts how many of each item are listed, and the drop between scans estimates how many sell a day. The recipe page and tooltips show it ("34 listed, ~6 sell a day"), flooded items are marked in the list, and **Best to craft now** ranks by profit you can actually sell, so flooded markets sink.

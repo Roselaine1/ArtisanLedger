@@ -471,7 +471,20 @@ function L:BuildOverview()
     o.shop = section(o, "Shopping list")
     o.shopClear = button(o.shop, "Clear", 56, 20) o.shopClear:SetPoint("RIGHT", -8, 0)
     o.shopClear:SetScript("OnClick", function() ns.Options:Confirm("Clear the shopping list?", function() ns.Shopping:Clear() end) end)
-    o.shop.right:ClearAllPoints() o.shop.right:SetPoint("RIGHT", o.shopClear, "LEFT", -10, 0)
+    o.craftNext = button(o.shop, "Craft next", 170, 20) o.craftNext:SetPoint("RIGHT", o.shopClear, "LEFT", -8, 0)
+    o.craftNext:SetScript("OnClick", function() L:CraftNext() end)
+    o.craftNext:HookScript("OnEnter", function(self)
+        local rid, n, rec = ns.Shopping:NextCraft()
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("Your queue", 1, 0.82, 0)
+        GameTooltip:AddLine("Recipes on the shopping list are your queue: each click crafts the next batch you can make.", 1, 1, 1, true)
+        GameTooltip:AddLine(" ")
+        if rid then GameTooltip:AddLine("Next: " .. n .. "x " .. (rec.n or "?"), 0.4, 1, 0.4)
+        else GameTooltip:AddLine(select(2, ns.Shopping:NextCraft()), 1, 0.6, 0.2, true) end
+        GameTooltip:Show()
+    end)
+    o.craftNext:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    o.shop.right:ClearAllPoints() o.shop.right:SetPoint("RIGHT", o.craftNext, "LEFT", -10, 0)
     o.bestRows, o.learnRows, o.shopRows = {}, {}, {}
     for i = 1, 6 do
         local r = makeRow(o, { 86, 44 })
@@ -556,7 +569,15 @@ function L:FillOverview()
     end
     o.learn.right:SetText(#learn == 0 and "|cff9a9a9anothing profitable left to learn|r" or "profit if learned")
 
-    -- shopping list
+    -- shopping list (and the craft queue on it)
+    local queued = ns.Shopping:QueuedCrafts()
+    o.craftNext:SetShown(queued > 0)
+    if queued > 0 then
+        local rid, n, rec = ns.Shopping:NextCraft()
+        o.craftNext.label:SetText(rid and ("Craft " .. n .. "x " .. (rec.n or "?")) or "Craft next")
+        o.craftNext.disabled = not rid or nil
+        ns.UI:StyleButton(o.craftNext)
+    end
     local list, total, toBuy = ns.Shopping:Needs()
     o.shop.right:SetText(#list == 0 and "" or (toBuy > 0 and (toBuy .. " to buy, about " .. ns.Money(total, false, true)) or ns.Good("you have everything")))
     for i, r in ipairs(o.shopRows) do
@@ -622,6 +643,16 @@ function L:BuildLevel()
         b.s = text(b, 10) b.s:SetPoint("BOTTOMLEFT", 10, 6) b.s:SetPoint("RIGHT", -6, 0) b.s:SetWordWrap(false)
         v.boxes[i] = b
     end
+    -- the next step, one click
+    v.next = CreateFrame("Frame", nil, v)
+    v.next:SetHeight(34)
+    v.next.t = text(v.next, 13) v.next.t:SetPoint("LEFT", 10, 0) v.next.t:SetPoint("RIGHT", -170, 0) v.next.t:SetWordWrap(false)
+    v.next.go = button(v.next, "Craft", 160, 28) v.next.go:SetPoint("RIGHT", 0, 0)
+    v.next.go:SetScript("OnClick", function(self)
+        local st = self.step
+        if not (st and st.id) or self.disabled then return end
+        ns.UI:Craft({ id = st.id, rec = st.rec or ns.db.recipes[st.id] }, self.count)
+    end)
     v.mats = section(v, "Materials")
     v.add = button(v.mats, "Add to shopping list", 150, 20) v.add:SetPoint("RIGHT", -8, 0)
     v.add:SetScript("OnClick", function()
@@ -668,8 +699,9 @@ function L:LayoutLevel()
     for i, b in ipairs(v.boxes) do
         b:ClearAllPoints() b:SetPoint("TOPLEFT", v.head, "BOTTOMLEFT", (i - 1) * (bw + 8), -10) b:SetWidth(bw)
     end
-    v.mats:ClearAllPoints() v.mats:SetPoint("TOPLEFT", v.head, "BOTTOMLEFT", 0, -80) v.mats:SetWidth(pw)
-    local avail = (f.pane:GetHeight() or 0) - 28 - 80 - 28 - 20
+    v.next:ClearAllPoints() v.next:SetPoint("TOPLEFT", v.head, "BOTTOMLEFT", 0, -76) v.next:SetWidth(pw)
+    v.mats:ClearAllPoints() v.mats:SetPoint("TOPLEFT", v.head, "BOTTOMLEFT", 0, -116) v.mats:SetWidth(pw)
+    local avail = (f.pane:GetHeight() or 0) - 28 - 116 - 28 - 20
     local fit = avail > 0 and math.floor(avail / ROW) or #v.rows
     for i, r in ipairs(v.rows) do
         r:ClearAllPoints() r:SetPoint("TOPLEFT", v.mats, "BOTTOMLEFT", 0, -2 - (i - 1) * ROW) r:SetWidth(pw)
@@ -689,6 +721,7 @@ function L:FillLevel()
     end
     if not g then
         v.head.label:SetText(p and ("Level up " .. (p.name or "")) or "Level up")
+        v.next:Hide()
         for _, b in ipairs(v.boxes) do b:Hide() end
         v.mats:Hide()
         for _, r in ipairs(v.rows) do r:Hide() end
@@ -710,6 +743,7 @@ function L:FillLevel()
     v.boxes[2].s:SetText("|cff9a9a9avendor " .. ns.Money(g.vendor, true, true) .. "  -  AH " .. ns.Money(g.ah, true, true) .. "|r")
     v.boxes[3].v:SetText(q .. ns.Money(g.farm, false, true))
     v.boxes[3].s:SetText(g.farmItems > 0 and ("|cff9a9a9afarm " .. g.farmItems .. (g.farmItems == 1 and " material" or " materials") .. ", save " .. ns.Money(g.farmSave, true, true) .. "|r") or "|cff9a9a9anothing to farm|r")
+    self:FillNextStep(g)
     v.mats:Show()
     local buyN = 0
     for _, m in ipairs(g.mats) do if m.buy > 0 then buyN = buyN + 1 end end
@@ -745,6 +779,36 @@ function L:FillLevel()
     if not g.complete then note = note .. (note ~= "" and "   " or "") .. "|cffff9933~|r some prices or recipes are missing: scan the AH and open the profession once" end
     v.more:SetText("|cff9a9a9a" .. note .. "|r")
     v.more:Show()
+end
+
+-- "Next: 11x Bolt of Linen Cloth (30-39)" with a Craft button for what you can make of it now
+function L:FillNextStep(g)
+    local nx = f.lvl.next
+    local st
+    for _, s in ipairs(g.steps) do if not s.train then st = s break end end
+    local firstTrain = g.steps[1] and g.steps[1].train and g.steps[1]
+    nx:Show()
+    local go = nx.go
+    go.step, go.count = st, nil
+    if firstTrain then
+        nx.t:SetText(K("Next:") .. " train " .. firstTrain.rank .. " |cff9a9a9aat your trainer (level " .. (firstTrain.level or "?") .. "+)|r")
+        go:Hide()
+        return
+    end
+    if not st then nx:Hide() return end
+    nx.t:SetText(K("Next:") .. " " .. st.crafts .. "x " .. qualityName(st.rec and st.rec.out, st.name) .. " |cff9a9a9a(" .. st.from .. "-" .. st.to .. ")|r")
+    go:Show()
+    if not st.known then
+        go.label:SetText("Learn it first") go.disabled = true
+    else
+        local open = st.rec and ns.Recipes.currentProfession == st.rec.prof
+        local can = (open and st.id and ns.UI.Craftable(st.id)) or 0
+        go.count = math.min(st.crafts, can)
+        if not open then go.label:SetText("Open the profession") go.disabled = true
+        elseif can == 0 then go.label:SetText("Need materials") go.disabled = true
+        else go.label:SetText("Craft " .. go.count) go.disabled = nil end
+    end
+    ns.UI:StyleButton(go)
 end
 
 function L:LevelMatTooltip(row, m)
@@ -971,6 +1035,12 @@ function L:FillDetail()
     elseif nNow == 0 then d.status:SetText("|cffff9933Missing materials in your bags|r")
     else d.status:SetText("") end
     return true
+end
+
+function L:CraftNext()
+    local rid, n, rec = ns.Shopping:NextCraft()
+    if not rid then ns.Print(n) return end
+    ns.UI:Craft({ id = rid, rec = rec }, n)
 end
 
 function L:Craft(count)

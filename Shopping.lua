@@ -65,6 +65,64 @@ end
 
 function Shop:RecipeCrafts(recipeID) return data().recipes[recipeID] end
 
+-- The recipes on the list are your craft queue. The next batch you can make right now:
+-- returns recipeID, count, rec  or  nil, reason
+function Shop:NextCraft()
+    local d = data()
+    local ids = {}
+    for rid in pairs(d.recipes) do ids[#ids + 1] = rid end
+    if #ids == 0 then return nil, "Nothing queued: add a recipe to the shopping list." end
+    table.sort(ids, function(a, b)
+        local ra, rb = ns.db.recipes[a], ns.db.recipes[b]
+        return ((ra and ra.n) or "") < ((rb and rb.n) or "")
+    end)
+    local cur = ns.Recipes.currentProfession
+    local wrongProf
+    for _, rid in ipairs(ids) do
+        local rec = ns.db.recipes[rid]
+        if rec then
+            if rec.prof ~= cur then wrongProf = wrongProf or rec
+            else
+                local n = ns.UI.Craftable(rid) or 0
+                if n > 0 then return rid, math.min(d.recipes[rid], n), rec end
+            end
+        end
+    end
+    if wrongProf and not cur then
+        local p = ns.char.professions[wrongProf.prof]
+        return nil, "Open " .. ((p and p.name) or "the profession") .. " to craft what's queued."
+    end
+    return nil, "You're short on materials for everything queued."
+end
+
+-- How many crafts are queued
+function Shop:QueuedCrafts()
+    local n = 0
+    for _, c in pairs(data().recipes) do n = n + c end
+    return n
+end
+
+-- What another character's list still needs, from what that character has (bags and bank)
+-- returns { { id, need, have, missing } } with missing > 0
+function Shop:NeedsOf(c)
+    local s = c and c.shopping
+    if not s then return {} end
+    local need = {}
+    for rid, crafts in pairs(s.recipes or {}) do
+        local rec = ns.db.recipes[rid]
+        for _, r in ipairs(rec and rec.r or {}) do need[r.id] = (need[r.id] or 0) + r.q * crafts end
+    end
+    for id, qty in pairs(s.items or {}) do need[id] = (need[id] or 0) + qty end
+    for _, items in pairs(s.external or {}) do for id, qty in pairs(items) do need[id] = (need[id] or 0) + qty end end
+    local out = {}
+    for id, n in pairs(need) do
+        local have = ((c.bags and c.bags.items and c.bags.items[id]) or 0) + ((c.bank and c.bank.items and c.bank.items[id]) or 0)
+        if n > have then out[#out + 1] = { id = id, need = n, have = have, missing = n - have } end
+    end
+    table.sort(out, function(a, b) return a.id < b.id end)
+    return out
+end
+
 -- Everything on the list: { id, need, have, buy, unit, src, cost, from = {"Thick Armor Kit x10", ...} }
 -- sorted: still to buy first (most expensive first), then the ones you have.
 function Shop:Needs()
