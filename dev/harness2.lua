@@ -362,6 +362,9 @@ C_TradeSkillUI.IsTradeSkillReady = function() return true end
 C_TradeSkillUI.GetRecipeInfo = function(id) return { learned = true } end
 C_TradeSkillUI.GetCraftableCount = function(id) return 4 end
 C_TradeSkillUI.CraftRecipe = function(id, n) crafted = { id, n } end
+-- Forever blocks addon crafting: the ledger selects in Blizzard's window with OpenRecipe instead
+local picked
+C_TradeSkillUI.OpenRecipe = function(id) picked = id end
 local opened
 C_TradeSkillUI.OpenTradeSkill = function(p) opened = p end
 ns.char.professions[165].known[9002] = true
@@ -378,10 +381,9 @@ eq(_G.ArtisanLedgerOpenProfession, nil, "no invisible button anywhere")
 ns.UI.state.selected = nil
 ns.UI:Refresh(true)
 ns.Recipes.currentProfession = 165
+picked = nil
 ns.UI:Craft({ kind = "recipe", id = 9002, rec = ns.db.recipes[9002] }, false)
-eq(crafted[2], 1, "left-click crafts one")
-ns.UI:Craft({ kind = "recipe", id = 9002, rec = ns.db.recipes[9002] }, true)
-eq(crafted[2], 4, "alt-click crafts all")
+eq(picked, 9002, "craft selects it in Blizzard's window") eq(crafted, nil, "the ledger never crafts itself")
 -- through the real row click
 for _, tb in ipairs(frame.tabs) do if tb.key == "recipes" then tb._scripts.OnClick() end end
 crafted = nil
@@ -394,8 +396,9 @@ eq(frame.craftBar._shown, true, "craft bar shows")
 assert(frame.craftBar.go.label._text:find("Craft"), "craft button ready")
 frame.craftBar.plus._scripts.OnClick() frame.craftBar.plus._scripts.OnClick()
 eq(ns.UI.state.qty, 3, "quantity up")
+picked = nil
 frame.craftBar.go._scripts.OnClick()
-eq(crafted and crafted[1], 9002, "craft button crafts") eq(crafted[2], 3, "chosen quantity")
+eq(picked, 9002, "craft button selects it in Blizzard's window") eq(crafted, nil, "and doesn't craft itself")
 frame.craftBar.max._scripts.OnClick()
 eq(ns.UI.state.qty, 4, "max = all you can make")
 frame.craftBar.close._scripts.OnClick()
@@ -517,55 +520,15 @@ eq(_G.ArtisanLedgerSide._shown, true, "side panel opens beside the profession")
 eq(frame._shown, false, "the big window stays closed")
 fire("TRADE_SKILL_CLOSE")
 eq(_G.ArtisanLedgerSide._shown, false, "side panel closes with profession")
--- replace: the ledger is your crafting window; Blizzard's is hidden without closing the profession
-ProfessionsFrame.IsShown = function(self) return self._shown end
-HideUIPanel = function(fr) fr:Hide() end
-ShowUIPanel = function(fr) fr:Show() end
-local closed, blizzClosed
-C_TradeSkillUI.CloseTradeSkill = function() closed = true end
-local blizzOnHide = function() blizzClosed = true end
-ProfessionsFrame:SetScript("OnHide", blizzOnHide)
+-- "replace" (hide Blizzard's window) is gone: an old setting becomes "beside"
 ns.db.settings.craftMode = "replace"
+eq(ns.Craft.Mode(), "dock", "replace mode retired")
+ProfessionsFrame.IsShown = function(self) return self._shown end
 ProfessionsFrame._shown = true
 fire("TRADE_SKILL_SHOW")
-local main = _G.ArtisanLedgerMain
-eq(ProfessionsFrame._shown, false, "Blizzard's window hidden")
-eq(blizzClosed, nil, "hiding it doesn't run its close-the-profession script")
-eq(main._shown, true, "the ledger opens as the crafting window")
-eq(_G.ArtisanLedgerSide._shown, false, "no side panel in replace mode")
-eq(main.blizz._shown, true, "Blizzard window button shown")
-eq(ns.Ledger.state.filter, "known", "crafting window lists every known recipe")
-ProfessionsFrame:Show()
-eq(ProfessionsFrame._shown, false, "Blizzard's window pops up again: hidden again")
-closed = nil
-main:Hide()
-eq(closed, true, "closing the ledger closes the profession")
-eq(ProfessionsFrame:GetScript("OnHide"), blizzOnHide, "Blizzard's script put back")
+eq(ProfessionsFrame._shown, true, "Blizzard's window is never hidden")
+eq(_G.ArtisanLedgerSide._shown, true, "the panel docks beside it")
 fire("TRADE_SKILL_CLOSE")
--- the game closes the profession (walking away): the ledger closes, nothing closes twice
-fire("TRADE_SKILL_SHOW")
-eq(main._shown, true, "reopens next time")
-closed = nil
-fire("TRADE_SKILL_CLOSE")
-eq(main._shown, false, "closes with the profession") eq(closed, nil, "doesn't close the profession again")
--- "Blizzard window": normal window for this visit, panel beside it
-fire("TRADE_SKILL_SHOW")
-closed = nil
-main.blizz._scripts.OnClick()
-eq(ProfessionsFrame._shown, true, "Blizzard's window back") eq(main._shown, false, "ledger steps aside")
-eq(closed, nil, "profession stays open") eq(_G.ArtisanLedgerSide._shown, true, "panel docks beside it")
-fire("TRADE_SKILL_CLOSE")
-ProfessionsFrame._shown = false
-fire("TRADE_SKILL_SHOW")
-eq(main._shown, true, "next visit replaces again")
-fire("TRADE_SKILL_CLOSE")
--- someone's linked profession: Blizzard's window
-C_TradeSkillUI.IsTradeSkillLinked = function() return true end
-ProfessionsFrame._shown = true
-fire("TRADE_SKILL_SHOW")
-eq(ProfessionsFrame._shown, true, "linked professions use Blizzard's window") eq(main._shown, false, "ledger stays shut")
-fire("TRADE_SKILL_CLOSE")
-C_TradeSkillUI.IsTradeSkillLinked = function() return false end
 ns.db.settings.craftMode = "dock"
 ProfessionsFrame._shown = true
 
@@ -620,35 +583,33 @@ eq(frame.rows[3].entry.child, true, "group opens to show each craft") eq(frame.r
 frame.rows[2]._scripts.OnClick(frame.rows[2], "LeftButton")
 eq(frame.rows[3].entry.child, nil, "and folds again")
 
--- big batches ask first
+-- crafting: select in Blizzard's window (no confirm dialog: Blizzard's Create is the confirmation)
 ns.db.prices.manual[2589] = 100
-ns.db.settings.confirmCraft = 300
-crafted = nil
+crafted, picked = nil, nil
 ns.Recipes.currentProfession = 165
 ns.UI:Craft({ id = 9002, rec = ns.db.recipes[9002] }, 4)
-eq(crafted, nil, "800c of materials waits for a yes")
-eq(_G.ArtisanLedgerConfirm._shown, true, "confirm dialog shown")
-_G.ArtisanLedgerConfirm.yes._scripts.OnClick()
-eq(crafted and crafted[2], 4, "crafts after yes")
-crafted = nil
+eq(picked, 9002, "selected straight away") eq(crafted, nil, "never crafted by the ledger")
+-- profession closed: ask the game to open it on the recipe, and select it once it's open
+ns.Recipes.currentProfession = nil
+picked = nil
 ns.UI:Craft({ id = 9002, rec = ns.db.recipes[9002] }, 1)
-eq(crafted and crafted[2], 1, "small batch crafts straight away")
--- Craft all: the count comes from GetCraftableCount (recipe info has no numAvailable on Forever)
-ns.db.settings.confirmCraft = 0
-crafted = nil
-ns.UI:Craft({ id = 9002, rec = ns.db.recipes[9002] }, true)
-eq(crafted and crafted[2], 4, "Craft all crafts every one you can make")
+eq(ns.UI.pendingRecipe, 9002, "waiting to select it") eq(picked, 9002, "asked the game to open it there")
+picked = nil
+ns.Recipes.currentProfession = 165
+fire("TRADE_SKILL_SHOW")
+eq(picked, 9002, "selected once the profession is open") eq(ns.UI.pendingRecipe, nil, "nothing left waiting")
+fire("TRADE_SKILL_CLOSE")
+ns.Recipes.currentProfession = 165
 eq(ns.UI.Craftable(9002), 4, "craftable count read from GetCraftableCount")
 local gcc = C_TradeSkillUI.GetCraftableCount
 C_TradeSkillUI.GetCraftableCount = nil
 eq(type(ns.UI.Craftable(9002)), "number", "without it, counted from bags")
 C_TradeSkillUI.GetCraftableCount = gcc
--- enchants: cast, then click the item
+-- enchants: selected too
 ns.db.recipes[9050] = { n = "Enchant Bracer - Minor Health", prof = 165, r = { { id = 2589, q = 1 } } }
-crafted = nil
+picked = nil
 ns.UI:Craft({ id = 9050, rec = ns.db.recipes[9050] }, 1)
-eq(crafted and crafted[1], 9050, "enchant cast from the ledger")
-ns.db.settings.confirmCraft = 50000
+eq(picked, 9050, "enchant selected in Blizzard's window")
 
 -- bank and shopping list
 C_Container = C_Container or {}
@@ -1526,8 +1487,9 @@ end
 -- ===== 2.6: craft next step, craft queue, mail to alts
 do
     local craftedNow
-    local oldCraft = C_TradeSkillUI.CraftRecipe
-    C_TradeSkillUI.CraftRecipe = function(id, n) craftedNow = { id, n } end
+    local oldCraft, oldOpen = C_TradeSkillUI.CraftRecipe, C_TradeSkillUI.OpenRecipe
+    C_TradeSkillUI.CraftRecipe = function() error("the ledger must never craft itself") end
+    C_TradeSkillUI.OpenRecipe = function(id) craftedNow = { id } end
     C_TradeSkillUI.IsTradeSkillReady = function() return true end
     ns.db.settings.confirmCraft = 0
     -- queue: recipes on the shopping list, next batch you can make in the open profession
@@ -1539,7 +1501,7 @@ do
     eq(rid, 8301, "next queued craft is in the open profession") eq(n, 4, "as many as you can make, up to the queue")
     eq(ns.Shopping:QueuedCrafts(), 13, "crafts queued")
     ns.Ledger:CraftNext()
-    eq(craftedNow and craftedNow[1], 8301, "Craft next crafts it") eq(craftedNow[2], 4, "the whole batch")
+    eq(craftedNow and craftedNow[1], 8301, "Craft next selects it in Blizzard's window")
     ns.Recipes.currentProfession = nil
     local none, why = ns.Shopping:NextCraft()
     eq(none, nil, "nothing to craft with no profession open") assert(why:find("Open"), "says to open the profession")
@@ -1560,10 +1522,10 @@ do
     ns.cdb.levelTarget = { [197] = 52 }
     L.state.filter = "level" L.state.prof = 197 L:Refresh()
     local go = main.lvl.next.go
-    eq(go.label:GetText(), "Craft 4", "next step: as many as you can make now")
+    eq(go.label:GetText(), "Craft 4 there", "next step: as many as you can make now")
     craftedNow = nil
     go:GetScript("OnClick")(go)
-    eq(craftedNow and craftedNow[1], 8101, "crafts the step's recipe") eq(craftedNow[2], 4, "that many")
+    eq(craftedNow and craftedNow[1], 8101, "selects the step's recipe in Blizzard's window")
     ns.Recipes.currentProfession = 165
     L:Refresh()
     eq(go.label:GetText(), "Open the profession", "says to open the profession") eq(go.disabled, true, "and is off")
@@ -1571,7 +1533,7 @@ do
     ns.cdb.levelTarget = nil
     L.state.filter = "profit" L.state.prof = nil
     ns.Recipes.currentProfession = nil
-    C_TradeSkillUI.CraftRecipe = oldCraft
+    C_TradeSkillUI.CraftRecipe, C_TradeSkillUI.OpenRecipe = oldCraft, oldOpen
 
     -- mail: an alt needs Linen Cloth that you carry
     local alt = { name = "Rose Elaine", faction = ns.char.faction, shopping = { recipes = {}, items = { [2589] = 15 } }, bags = { items = {} }, bank = { items = {} } }
@@ -1644,42 +1606,46 @@ do
     L.state.selected = nil L.state.prof = nil L.state.filter = "profit"
 end
 
--- ===== 2.7.2: craft like Skillet on Forever, and say why when the game won't
+-- ===== 2.7.3: Forever blocks addon crafting: select in Blizzard's window, you press Create
 do
-    local calls, selected = {}, nil
-    local oldCraft = C_TradeSkillUI.CraftRecipe
-    C_TradeSkillUI.CraftRecipe = function(...) calls[#calls + 1] = { ... } end
-    C_TradeSkillUI.IsTradeSkillReady = function() return true end
-    ProfessionsFrame.CraftingPage = { RecipeList = { SelectRecipe = function(_, info) selected = info end } }
-    ns.db.settings.confirmCraft = 0
+    local picked
+    local oldCraft, oldOpen = C_TradeSkillUI.CraftRecipe, C_TradeSkillUI.OpenRecipe
+    C_TradeSkillUI.CraftRecipe = function() error("the ledger must never craft itself") end
+    C_TradeSkillUI.OpenRecipe = function(id) picked = id end
+    local L, main = ns.Ledger, _G.ArtisanLedgerMain
+    L:Show()
+    local d = main.detail
     ns.db.recipes[8501] = { n = "Cured Rugged Hide", prof = 165, out = 15407, r = { { id = 8171, q = 1 } } }
+    local savedLW = ns.char.professions[165]
+    ns.char.professions[165] = { name = "Leatherworking", skill = 300, max = 300, known = { [8501] = true }, unknown = {} }
     ns.Recipes.currentProfession = 165
-    ns.UI:Craft({ id = 8501, rec = ns.db.recipes[8501] }, 1)
-    assert(selected, "recipe selected in Blizzard's window first")
-    local c = calls[#calls]
-    eq(c[1], 8501, "crafts the recipe") eq(c[2], 1, "count") eq(c[3], nil, "no reagent table")
-    eq(c[4], 0, "recipe level 0") eq(c[6], false, "no concentration")
-    -- the game says no: the reason is repeated in chat
-    local said
-    local oldPrint = ns.Print
-    ns.Print = function(m) said = m end
-    ns.UI:Craft({ id = 8501, rec = ns.db.recipes[8501] }, 1)
-    fire("UI_ERROR_MESSAGE", 51, "Requires Salt Shaker")
-    assert(said and said:find("Requires Salt Shaker"), "the game's reason is shown")
-    -- the cast starts: no complaint
-    said = nil
-    ns.UI:Craft({ id = 8501, rec = ns.db.recipes[8501] }, 1)
-    fire("UNIT_SPELLCAST_START", "player", "x", 8501)
-    fire("UI_ERROR_MESSAGE", 51, "Something else")
-    eq(said, nil, "a craft that started isn't reported")
-    -- an error from the call itself is shown too
-    C_TradeSkillUI.CraftRecipe = function() error("blocked") end
-    ns.UI:Craft({ id = 8501, rec = ns.db.recipes[8501] }, 1)
-    assert(said and said:find("refused"), "a refused call is reported")
-    ns.Print = oldPrint
-    C_TradeSkillUI.CraftRecipe = oldCraft
-    ProfessionsFrame.CraftingPage = nil
+    L.state.filter = "profit" L.state.prof = nil
+    L:Click({ id = 8501, rec = ns.db.recipes[8501], est = ns.Recipes:Estimate(8501) }, "LeftButton")
+    L:Refresh()
+    eq(d.craft1.label:GetText(), "Craft in Leatherworking", "one button, says where you'll craft")
+    eq(d.craftAll._shown, false, "Create All lives in Blizzard's window")
+    picked = nil
+    d.craft1:GetScript("OnClick")(d.craft1)
+    eq(picked, 8501, "it selects the recipe there")
+    -- profession closed: the Open button remembers the recipe and it's selected once open
     ns.Recipes.currentProfession = nil
+    L:Refresh()
+    eq(d.openProf.recipeID, 8501, "Open button knows the recipe")
+    d.openProf:GetScript("OnClick")(d.openProf, "LeftButton")
+    eq(ns.UI.pendingRecipe, 8501, "clicking it queues the selection")
+    picked = nil
+    ns.Recipes.currentProfession = 165
+    fire("TRADE_SKILL_SHOW")
+    eq(picked, 8501, "selected once the profession opens")
+    fire("TRADE_SKILL_CLOSE")
+    -- the side panel has no craft buttons of its own (Blizzard's Create is right beside it)
+    ns.Side:Build()
+    ns.Side:SetRecipe(8501)
+    eq(_G.ArtisanLedgerSide.craft1._shown, false, "no craft buttons in the side panel")
+    C_TradeSkillUI.CraftRecipe, C_TradeSkillUI.OpenRecipe = oldCraft, oldOpen
+    ns.char.professions[165] = savedLW
+    ns.Recipes.currentProfession = nil
+    L.state.selected = nil
 end
 
 -- ===== 2.2: auction scans shared with StealthCombatUI

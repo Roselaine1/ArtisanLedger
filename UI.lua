@@ -156,10 +156,12 @@ function UI.OpenProfessionButton(parent, w, h)
     b:HookScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:AddLine("Open " .. (self.prof or "the profession"), 1, 1, 1)
-        GameTooltip:AddLine("The game only crafts while the profession is open. Click once, then craft from here.", 0.8, 0.8, 0.8, true)
+        GameTooltip:AddLine("Opens it with this recipe selected. Press Create in Blizzard's window to craft.", 0.8, 0.8, 0.8, true)
         GameTooltip:Show()
     end)
     b:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    -- the recipe to select once it's open (set by whoever shows the button)
+    b:HookScript("OnClick", function(self) if self.recipeID then UI.pendingRecipe = self.recipeID end end)
     b:Hide()
     return b
 end
@@ -2158,111 +2160,54 @@ function UI:CraftSelected()
 end
 
 -- count: a number, or true for "all you can"
-function UI:Craft(item, count)
-    local rec, id = item.rec, item.id
-    if not (rec and id and C_TradeSkillUI) then return end
-    local profName = ns.char.professions[rec.prof] and ns.char.professions[rec.prof].name or "profession"
-    local open = ns.Recipes.currentProfession == rec.prof and C_TradeSkillUI.IsTradeSkillReady and C_TradeSkillUI.IsTradeSkillReady()
-    if not rec.out then
-        -- enchants and the like go onto an item: cast it, then the game asks which item
-        if not open then
-            ns.Print("Open " .. profName .. " first, then press Enchant.")
-        elseif (UI.SelectInBlizzard(id) or true) and pcall(C_TradeSkillUI.CraftRecipe, id, 1, nil, 0, nil, false) then
-            ns.Print("Now click the item to put " .. (rec.n or "it") .. " on.")
-        else
-            ns.Print("The game didn't let the ledger cast " .. (rec.n or "that") .. ".")
-        end
-        return
-    end
-    if not open then
-        if inCombat() then
-            ns.Print("The game doesn't let addons open " .. profName .. " during combat. Try again after the fight.")
-        else
-            ns.Print("Open " .. profName .. " from your spellbook first, then press Craft.")
-        end
-        return
-    end
-    local n = craftable(id) or 0
-    if n < 1 then
-        ns.Print("You don't have the materials for " .. rec.n .. " in your bags.")
-        return
-    end
-    local qty = (count == true) and n or math.max(1, math.min(tonumber(count) or 1, n))
-    local function go() UI:DoCraft(id, qty, rec, profName) end
-    -- big batches get a second look
-    local est = ns.Recipes:Estimate(id) or {}
-    local limit = ns.db.settings.confirmCraft or 0
-    if limit > 0 and est.cost and est.cost * qty >= limit and ns.Options and ns.Options.Confirm then
-        ns.Options:Confirm(("Craft %d x %s?\n\nMaterials worth about %s.\nExpected %s: %s"):format(
-            qty, rec.n, ns.Money(est.cost * qty), (est.profit or 0) >= 0 and "profit" or "loss",
-            est.profit and ns.Profit(est.profit * qty) or "unknown"), go)
-    else
-        go()
-    end
-end
+-- Crafting on Forever: the game blocks addons from crafting (it's a protected action there), so
+-- the ledger does the part it may: it selects the recipe in Blizzard's crafting window with the
+-- game's own C_TradeSkillUI.OpenRecipe (Blizzard's code makes the selection, so Create stays
+-- allowed). You press Create / Create All there. If the profession is closed, it's opened first
+-- (OpenRecipe opens it, or the ledger's Open button does) and the recipe selected once it's up.
+UI.pendingRecipe = nil
 
-------------------------------------------------------------------------
--- The craft call itself, the way Skillet does it on Forever:
---   1. select the recipe in Blizzard's (hidden) crafting window first
---   2. CraftRecipe(id, count, no reagent table, recipe level 0, no order, no concentration)
--- Then watch for 2 seconds: if the cast doesn't start, say what the game said instead of nothing.
-------------------------------------------------------------------------
-local watch -- { id, name, t }
-
-local function selectInBlizzard(id)
-    local page = ProfessionsFrame and ProfessionsFrame.CraftingPage
-    local list = page and page.RecipeList
-    local ok, info = pcall(C_TradeSkillUI.GetRecipeInfo, id)
-    if not (list and ok and info) then return false end
-    pcall(function()
-        if EventRegistry and EventRegistry.TriggerEvent then
-            EventRegistry:TriggerEvent("ProfessionsRecipeListMixin.Event.OnRecipeSelected", info, list)
-        end
-        if list.SelectRecipe then list:SelectRecipe(info, true) end
-    end)
+function UI:SelectForCrafting(id, rec)
+    local p = rec and ns.char.professions[rec.prof]
+    local profName = (p and p.name) or "profession"
+    local ok = C_TradeSkillUI and C_TradeSkillUI.OpenRecipe and pcall(C_TradeSkillUI.OpenRecipe, id)
+    if not ok then
+        ns.Print("Couldn't select " .. (rec and rec.n or "that") .. " in the " .. profName .. " window. Pick it there and press Create.")
+        return false
+    end
+    if not UI.toldHowToCraft then
+        UI.toldHowToCraft = true
+        ns.Print((rec and rec.n or "It") .. " is selected in the " .. profName .. " window: press Create (or Create All) there.")
+    end
     return true
 end
-UI.SelectInBlizzard = selectInBlizzard
 
-function UI:DoCraft(id, qty, rec, profName)
-    selectInBlizzard(id)
-    watch = { id = id, name = rec and rec.n or "that", t = GetTime() }
-    local ok, err = pcall(C_TradeSkillUI.CraftRecipe, id, qty, nil, 0, nil, false)
-    if not ok then
-        watch = nil
-        ns.Print("The game refused the craft: " .. tostring(err))
-        return
-    end
+function UI:Craft(item)
+    local rec, id = item.rec, item.id
+    if not (rec and id and C_TradeSkillUI) then return false end
+    if ns.Recipes.currentProfession == rec.prof then return self:SelectForCrafting(id, rec) end
+    -- closed: ask the game to open it on this recipe; select it again once it's open
+    UI.pendingRecipe = id
+    if C_TradeSkillUI.OpenRecipe then pcall(C_TradeSkillUI.OpenRecipe, id) end
     C_Timer.After(2, function()
-        if watch and watch.id == id and GetTime() - watch.t >= 1.5 then
-            watch = nil
-            ns.Print("The game didn't start crafting " .. (rec and rec.n or "that") .. " and gave no reason. Try once from the "
-                .. (profName or "profession") .. " window (Blizzard window button) and tell me if that works.")
+        if UI.pendingRecipe == id and ns.Recipes.currentProfession ~= rec.prof then
+            local p = ns.char.professions[rec.prof]
+            ns.Print("Open " .. ((p and p.name) or "the profession") .. " with the ledger's Open button, and " .. (rec.n or "it") .. " will be selected for you.")
         end
     end)
+    return false
 end
 
--- the cast started: all good
-ns.On("UNIT_SPELLCAST_SENT", function(unit) if unit == "player" then watch = nil end end)
-ns.On("UNIT_SPELLCAST_START", function(unit) if unit == "player" then watch = nil end end)
--- the game said no (red text): repeat it, tied to the craft
-ns.On("UI_ERROR_MESSAGE", function(_, msg)
-    if watch and GetTime() - watch.t < 2 and ns.Readable(msg) then
-        ns.Print("Couldn't craft " .. watch.name .. ": " .. tostring(msg))
-        watch = nil
-    end
-end)
-ns.On("ADDON_ACTION_BLOCKED", function(addon, func)
-    if watch and GetTime() - watch.t < 2 then
-        ns.Print("The game blocked the ledger from crafting (" .. tostring(func) .. " from " .. tostring(addon) .. ").")
-        watch = nil
-    end
-end)
-ns.On("ADDON_ACTION_FORBIDDEN", function(addon, func)
-    if watch and GetTime() - watch.t < 2 then
-        ns.Print("The game doesn't let addons call " .. tostring(func) .. " (" .. tostring(addon) .. ").")
-        watch = nil
-    end
+-- the profession opened with a recipe waiting: select it
+ns.On("TRADE_SKILL_SHOW", function()
+    local id = UI.pendingRecipe
+    if not id then return end
+    C_Timer.After(0.8, function()
+        if UI.pendingRecipe ~= id then return end
+        UI.pendingRecipe = nil
+        local rec = ns.db.recipes[id]
+        if rec and ns.Recipes.currentProfession == rec.prof then UI:SelectForCrafting(id, rec) end
+    end)
 end)
 
 ------------------------------------------------------------------------

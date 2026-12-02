@@ -78,7 +78,7 @@ function S:Build()
     p.craft1:SetScript("OnClick", function() S:Craft(1) end)
     p.craftAll = button(p, "Craft all", 96, 22) p.craftAll:SetPoint("LEFT", p.craft1, "RIGHT", 6, 0)
     p.craftAll:SetScript("OnClick", function() S:Craft(true) end)
-    p.add = button(p, "+ List", 70, 22) p.add:SetPoint("LEFT", p.craftAll, "RIGHT", 6, 0) p.add.kind = "ghost"
+    p.add = button(p, "+ Shopping list", 120, 22) p.add:SetPoint("TOPLEFT", 12, y) p.add.kind = "ghost"
     p.add:HookScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:AddLine("Add one craft's materials to your shopping list", 1, 1, 1, true)
@@ -203,14 +203,9 @@ function S:Refresh()
                 r:Show()
             else r.id = nil r.item = nil r:Hide() end
         end
-        local open = ns.Recipes.currentProfession == rec.prof
-        local n = open and ns.UI.Craftable(id) or 0
-        p.craft1.disabled = not (n > 0) or nil
-        p.craft1.label:SetText(rec.out and "Craft 1" or "Enchant")
-        p.craftAll.disabled = not (rec.out and n > 1) or nil
-        p.craftAll.label:SetText(n > 1 and ("Craft all " .. n) or "Craft all")
-        for _, b in ipairs({ p.craft1, p.craftAll, p.add }) do ns.UI:StyleButton(b) b:Show() end
-        if not rec.out then p.craftAll:Hide() end
+        -- crafting happens with Blizzard's Create button right next to this panel
+        p.craft1:Hide() p.craftAll:Hide()
+        ns.UI:StyleButton(p.add) p.add:Show()
         local onList = ns.Shopping:RecipeCrafts(id)
         p.hRecipe.right:SetText(onList and ("|cffffd100on list x" .. onList .. "|r") or "")
     else

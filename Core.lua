@@ -25,7 +25,7 @@ local DB_DEFAULTS = {
         minimap = { angle = 200, hide = false, lock = false },
         uiScale = 1,
         autoScan = true,         -- full auction scan when the AH opens (shared with StealthCombatUI)
-        craftMode = "replace",   -- "replace": the ledger is your crafting window; "dock": beside it; "separate": don't
+        craftMode = "dock",      -- "dock": the ledger panel beside Blizzard's crafting window; "separate": don't
         textSize = 1,            -- 0.9 small, 1 normal, 1.15 large, 1.3 larger
         colorblind = false,      -- blue/orange instead of green/red for gains and losses
         coinIcons = true,        -- gold/silver/copper coin icons instead of g/s/c letters

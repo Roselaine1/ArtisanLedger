@@ -21,7 +21,8 @@ end
 
 local function mode()
     local m = ns.db.settings.craftMode
-    if m ~= "replace" and m ~= "dock" and m ~= "separate" then m = "replace" end
+    -- "replace" is gone: Forever blocks addons from crafting, so Blizzard's window has to stay
+    if m ~= "dock" and m ~= "separate" then m = "dock" end
     return m
 end
 C.Mode = mode
@@ -171,8 +172,6 @@ function C:HideBlizzard() if replacing then hideBlizzard() end end
 -- 2.2: the ledger replaces the crafting window by default (you asked for it); switch back in Options
 function C:OnLogin()
     local s = ns.db.settings
-    if not s.craftModeV22 then
-        s.craftModeV22 = true
-        s.craftMode = "replace"
-    end
+    s.craftModeV22 = true
+    if s.craftMode == "replace" or s.craftMode == nil then s.craftMode = "dock" end
 end

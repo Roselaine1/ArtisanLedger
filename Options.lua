@@ -303,11 +303,11 @@ function O:Build()
     pg = page("craft")
     x, y = 22, -10
     header(pg, "Crafting window", x, y) y = y - 28
-    choices(pg, { { label = "Replace it", value = "replace" }, { label = "Open beside it", value = "dock" }, { label = "Don't open it", value = "separate" } }, x, y, 3, 130,
+    choices(pg, { { label = "Open beside it", value = "dock" }, { label = "Don't open it", value = "separate" } }, x, y, 2, 160,
         function() return ns.Craft.Mode() end,
         function(v) S().craftMode = v end)
     y = y - 28
-    hint(pg, "Replace it: the ledger is your crafting window, and Blizzard's stays hidden (its \"Blizzard window\" button brings it back for one visit). Open beside it: the ledger docks next to Blizzard's window.", x, y)
+    hint(pg, "Open beside it: the ledger panel docks next to Blizzard's crafting window. Craft buttons in the ledger select the recipe there; you press Create.", x, y)
     y = y - 30 - GAP
 
     header(pg, "Safety", x, y) y = y - 34

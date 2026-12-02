@@ -480,7 +480,7 @@ function L:BuildOverview()
         local rid, n, rec = ns.Shopping:NextCraft()
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:AddLine("Your queue", 1, 0.82, 0)
-        GameTooltip:AddLine("Recipes on the shopping list are your queue: each click crafts the next batch you can make.", 1, 1, 1, true)
+        GameTooltip:AddLine("Recipes on the shopping list are your queue: each click selects the next one you can make in Blizzard's window, ready for Create.", 1, 1, 1, true)
         GameTooltip:AddLine(" ")
         if rid then GameTooltip:AddLine("Next: " .. n .. "x " .. (rec.n or "?"), 0.4, 1, 0.4)
         else GameTooltip:AddLine(select(2, ns.Shopping:NextCraft()), 1, 0.6, 0.2, true) end
@@ -577,7 +577,7 @@ function L:FillOverview()
     o.craftNext:SetShown(queued > 0)
     if queued > 0 then
         local rid, n, rec = ns.Shopping:NextCraft()
-        o.craftNext.label:SetText(rid and ("Craft " .. n .. "x " .. (rec.n or "?")) or "Craft next")
+        o.craftNext.label:SetText(rid and ("Next: " .. n .. "x " .. (rec.n or "?")) or "Craft next")
         o.craftNext.disabled = not rid or nil
         ns.UI:StyleButton(o.craftNext)
     end
@@ -815,10 +815,11 @@ function L:FillNextStep(g)
             local p = st.rec and ns.char.professions[st.rec.prof]
             if p and p.name and not ns.viewChar then
                 nx.open:SetProfession(p.name)
+                nx.open.recipeID = st.id
                 if nx.open:SetVisible(true) then go:Hide() end
             end
         elseif can == 0 then go.label:SetText("Need materials") go.disabled = true
-        else go.label:SetText("Craft " .. go.count) go.disabled = nil end
+        else go.label:SetText("Craft " .. go.count .. " there") go.disabled = nil end
     end
     ns.UI:StyleButton(go)
 end
@@ -892,7 +893,7 @@ function L:BuildDetail()
     d.learnSec = section(d, "Where to learn it")
     d.learnText = text(d, 13) d.learnText:SetWordWrap(true)
     -- actions
-    d.craft1 = button(d, "Craft 1", 110, 30)
+    d.craft1 = button(d, "Craft", 246, 30)
     d.craft1:SetScript("OnClick", function() L:Craft(1) end)
     d.craftAll = button(d, "Craft all", 130, 30)
     d.craftAll:SetScript("OnClick", function() L:Craft(true) end)
@@ -1036,15 +1037,13 @@ function L:FillDetail()
     local enchant = not rec.out
     -- profession closed: one click opens it (then these become the craft buttons)
     local showOpen = not learn and not open and not ns.viewChar and p and p.name and true or false
-    if showOpen then d.openProf:SetProfession(p.name) end
+    if showOpen then d.openProf:SetProfession(p.name) d.openProf.recipeID = sel.id end
     if d.openProf:SetVisible(showOpen) then
         d.craft1:SetShown(not learn and not showOpen)
-        d.craftAll:SetShown(not learn and not enchant and not showOpen)
     end
-    d.craft1.label:SetText(enchant and "Enchant" or "Craft 1")
+    d.craftAll:Hide() -- Blizzard's window has Create All
+    d.craft1.label:SetText((enchant and "Enchant in " or "Craft in ") .. ((p and p.name) or "profession"))
     d.craft1.disabled = not (open and nNow > 0) or nil
-    d.craftAll.disabled = not (open and nNow > 1) or nil
-    d.craftAll.label:SetText(nNow > 1 and ("Craft all " .. nNow) or "Craft all")
     ns.UI:StyleButton(d.craft1) ns.UI:StyleButton(d.craftAll)
     d.qtyText:SetText(tostring(state.qty))
     d.addList.label:SetText(learn and "Add materials to list" or "Add to shopping list")
