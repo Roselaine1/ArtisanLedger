@@ -1926,9 +1926,28 @@ end
 ------------------------------------------------------------------------
 -- Crafting from the ledger: pick a recipe, choose how many, press Craft
 ------------------------------------------------------------------------
+-- How many you can craft right now with what's in your bags. The game's answer comes from
+-- GetCraftableCount: recipe info lost its numAvailable field in 10.0, which Forever is built on,
+-- so reading it always gave 0 and the Craft buttons never thought you could make anything.
 local function craftable(recipeID)
-    local ok, info = pcall(C_TradeSkillUI.GetRecipeInfo, recipeID)
-    if ok and info and info.learned then return info.numAvailable or 0 end
+    local T = C_TradeSkillUI
+    if not (T and recipeID) then return nil end
+    local ok, info = pcall(T.GetRecipeInfo, recipeID)
+    if ok and info and info.learned == false then return 0 end
+    if T.GetCraftableCount then
+        local ok2, n = pcall(T.GetCraftableCount, recipeID)
+        if ok2 and type(n) == "number" then return n end
+    end
+    if ok and info and type(info.numAvailable) == "number" then return info.numAvailable end
+    -- last resort: count the materials in your bags ourselves
+    local rec = ns.db.recipes[recipeID]
+    if not (rec and rec.r and #rec.r > 0) then return nil end
+    local n
+    for _, r in ipairs(rec.r) do
+        local can = math.floor(ns.Bank:Bags(r.id) / math.max(1, r.q))
+        n = n and math.min(n, can) or can
+    end
+    return n
 end
 UI.Craftable = craftable
 
@@ -2072,11 +2091,18 @@ function UI:Craft(item, count)
     local rec, id = item.rec, item.id
     if not (rec and id and C_TradeSkillUI) then return end
     local profName = ns.char.professions[rec.prof] and ns.char.professions[rec.prof].name or "profession"
+    local open = ns.Recipes.currentProfession == rec.prof and C_TradeSkillUI.IsTradeSkillReady and C_TradeSkillUI.IsTradeSkillReady()
     if not rec.out then
-        ns.Print(rec.n .. " goes onto an item: cast it from the " .. profName .. " window.")
+        -- enchants and the like go onto an item: cast it, then the game asks which item
+        if not open then
+            ns.Print("Open " .. profName .. " first, then press Enchant.")
+        elseif pcall(C_TradeSkillUI.CraftRecipe, id, 1) then
+            ns.Print("Now click the item to put " .. (rec.n or "it") .. " on.")
+        else
+            ns.Print("The game didn't let the ledger cast " .. (rec.n or "that") .. ".")
+        end
         return
     end
-    local open = ns.Recipes.currentProfession == rec.prof and C_TradeSkillUI.IsTradeSkillReady and C_TradeSkillUI.IsTradeSkillReady()
     if not open then
         if inCombat() then
             ns.Print("The game doesn't let addons open " .. profName .. " during combat. Try again after the fight.")

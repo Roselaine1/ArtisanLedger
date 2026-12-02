@@ -246,6 +246,23 @@ function L:Build()
     f.opts = button(f, "Options", 76, 24) f.opts:SetPoint("RIGHT", f.close, "LEFT", -6, 0)
     f.opts:SetScript("OnClick", function() ns.Options:Toggle() end)
     f.more = button(f, "More...", 76, 24) f.more:SetPoint("RIGHT", f.opts, "LEFT", -6, 0)
+    -- while the ledger is your crafting window: get Blizzard's window back for this visit
+    f.blizz = button(f, "Blizzard window", 120, 24) f.blizz:SetPoint("RIGHT", f.more, "LEFT", -6, 0)
+    f.blizz:SetScript("OnClick", function() ns.Craft:UseBlizzard() end)
+    f.blizz:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:AddLine("Use Blizzard's crafting window", 1, 1, 1)
+        GameTooltip:AddLine("Just for this visit. To always use it, pick \"Open beside it\" in Options > Crafting.", 0.8, 0.8, 0.8, true)
+        GameTooltip:Show()
+    end)
+    f.blizz:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    f.blizz:Hide()
+    f:HookScript("OnHide", function()
+        if L.crafting then
+            L.crafting = false
+            ns.Craft:OnLedgerHidden()
+        end
+    end)
     f.more:SetScript("OnClick", function(self) ns.UI:OpenMenu(self, L:MoreMenu()) end)
     f.more:HookScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
@@ -668,7 +685,10 @@ function L:FillDetail()
     -- actions
     local open = ns.Recipes.currentProfession == rec.prof
     local nNow = open and ns.UI.Craftable(sel.id) or 0
-    for _, b in ipairs({ d.craft1, d.craftAll }) do b:SetShown(not learn) end
+    local enchant = not rec.out
+    d.craft1:SetShown(not learn)
+    d.craftAll:SetShown(not learn and not enchant)
+    d.craft1.label:SetText(enchant and "Enchant" or "Craft 1")
     d.craft1.disabled = not (open and nNow > 0) or nil
     d.craftAll.disabled = not (open and nNow > 1) or nil
     d.craftAll.label:SetText(nNow > 1 and ("Craft all " .. nNow) or "Craft all")
@@ -956,6 +976,32 @@ function L:Show()
     self:Build()
     f:Show()
     self:Refresh()
+end
+
+-- The ledger as your crafting window: this profession, every recipe you know
+function L:OpenCrafting(profID)
+    self:Build()
+    self.crafting = true
+    if profID and ns.char.professions[profID] then
+        if state.prof ~= profID then state.selected = nil end
+        state.prof = profID
+        state.profChosen = true
+    end
+    state.filter = "known"
+    state.offset = 0
+    f.blizz:Show()
+    f:Show()
+    self:Refresh()
+end
+
+-- The profession closed: close the crafting window without closing the profession again
+function L:CloseCrafting()
+    if not f then return end
+    f.blizz:Hide()
+    if self.crafting then
+        self.crafting = false
+        f:Hide()
+    end
 end
 
 function L:Toggle()

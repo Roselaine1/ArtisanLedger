@@ -200,10 +200,12 @@ function S:Refresh()
         end
         local open = ns.Recipes.currentProfession == rec.prof
         local n = open and ns.UI.Craftable(id) or 0
-        p.craft1.disabled = not (rec.out and n > 0) or nil
+        p.craft1.disabled = not (n > 0) or nil
+        p.craft1.label:SetText(rec.out and "Craft 1" or "Enchant")
         p.craftAll.disabled = not (rec.out and n > 1) or nil
         p.craftAll.label:SetText(n > 1 and ("Craft all " .. n) or "Craft all")
         for _, b in ipairs({ p.craft1, p.craftAll, p.add }) do ns.UI:StyleButton(b) b:Show() end
+        if not rec.out then p.craftAll:Hide() end
         local onList = ns.Shopping:RecipeCrafts(id)
         p.hRecipe.right:SetText(onList and ("|cffffd100on list x" .. onList .. "|r") or "")
     else

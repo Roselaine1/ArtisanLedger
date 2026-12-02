@@ -22,9 +22,31 @@ local function isStale(entry)
     return (time() - entry.t) > ns.db.settings.maxPriceAgeDays * 86400
 end
 
+-- StealthCombatUI's auction data (account-wide), when that addon is installed
+local function scui()
+    local db = rawget(_G, "StealthCombatUIDB")
+    return type(db) == "table" and type(db.auction) == "table" and db.auction or nil
+end
+Prices.SCUI = scui
+
+-- Its lowest price for an item in this market, and when (seconds since epoch, day accuracy)
+local function scuiPrice(itemID)
+    local a = scui()
+    if not (a and type(a.prices) == "table") then return nil end
+    local key = (GetRealmName and GetRealmName() or "") .. "-" .. (UnitFactionGroup("player") or "Neutral")
+    local rec = a.prices[key] and a.prices[key][itemID]
+    if type(rec) == "table" and type(rec.m) == "number" and rec.m > 0 then return rec.m, (rec.d or 0) * 86400 end
+end
+
 function Prices:AH(itemID)
     local e = ns.db.prices.ah[itemID]
     if e then return e.unit, isStale(e), e.t end
+    -- nothing of our own: use StealthCombatUI's price if it has one
+    local m, t = scuiPrice(itemID)
+    if m and not (ns.Recipes.IsPoisonItem and ns.Recipes.IsPoisonItem(itemID)) then
+        local stale = (time() - t) > ns.db.settings.maxPriceAgeDays * 86400
+        return m, stale, t
+    end
 end
 
 function Prices:VendorBuy(itemID)
@@ -244,23 +266,56 @@ end)
 ------------------------------------------------------------------------
 -- Full scan
 ------------------------------------------------------------------------
+-- The game gives one full snapshot per 15 minutes for the whole account, and every addon
+-- listening sees it. So Artisan Ledger and StealthCombatUI share: whoever asks, both read it.
+local lastRead = 0       -- when we last started reading a snapshot
+
+-- The latest full scan request by either addon
+local function lastRequest()
+    local a = scui()
+    return math.max(ns.db.lastFullScan or 0, (a and tonumber(a.lastScan)) or 0)
+end
+
+-- Blizzard's Sell tab errors if a full scan runs while it's open, so never scan then
+local function selling()
+    local f = AuctionHouseFrame
+    if not f then return false end
+    for _, name in ipairs({ "ItemSellFrame", "CommoditiesSellFrame" }) do
+        local fr = f[name]
+        if type(fr) == "table" and fr.IsShown and fr:IsShown() then return true end
+    end
+    return false
+end
+Prices.Selling = selling
+
 function Prices:CanFullScan()
     if not ahOpen then return false, "Open the auction house first." end
     if scanning then return false, "A scan is already running." end
-    local left = (ns.db.lastFullScan or 0) + SCAN_COOLDOWN - time()
+    if selling() then return false, "Switch to the Browse tab first." end
+    local left = lastRequest() + SCAN_COOLDOWN - time()
     if left > 0 then
         return false, ("Full scan available in %d:%02d."):format(math.floor(left / 60), left % 60)
     end
     return true
 end
 
-function Prices:StartFullScan()
+function Prices:StartFullScan(auto)
     local ok, why = self:CanFullScan()
-    if not ok then ns.Print(why) return end
+    if not ok then if not auto then ns.Print(why) end return end
     scanning = true
     self.scanStatus = "Waiting for the auction house..."
     ns.UI:Refresh()
-    C_AuctionHouse.ReplicateItems()
+    ns.db.lastFullScan = time()
+    -- tell StealthCombatUI the 15 minutes are used, so it doesn't ask into the cooldown
+    local a = scui()
+    if a then a.lastScan = time() end
+    if not pcall(C_AuctionHouse.ReplicateItems) then
+        scanning = false
+        ns.db.lastFullScan = 0
+        self.scanStatus = "The auction house refused the scan."
+        ns.UI:Refresh()
+        return
+    end
     -- Safety timeout if the server never answers
     C_Timer.After(60, function()
         if scanning and self.scanStatus == "Waiting for the auction house..." then
@@ -272,6 +327,7 @@ function Prices:StartFullScan()
 end
 
 local function processScan()
+    lastRead = time()
     local total = C_AuctionHouse.GetNumReplicateItems() or 0
     local buckets = {}      -- [itemID] = { {unit, count}, ... }
     local i = 0
@@ -279,11 +335,13 @@ local function processScan()
     local function finish()
         local items = 0
         for itemID, list in pairs(buckets) do
-            recordAH(itemID, marketPrice(list), #list)
-            items = items + 1
+            if not isPoison(itemID) then
+                recordAH(itemID, marketPrice(list), #list)
+                items = items + 1
+            end
         end
-        ns.db.lastFullScan = time()
         scanning = false
+        Prices.lastScanDone = time()
         Prices.scanStatus = ("Scanned %d auctions, %d items priced."):format(total, items)
         ns.Print(Prices.scanStatus)
         ns.UI:Refresh()
@@ -291,6 +349,13 @@ local function processScan()
     end
 
     local function step()
+        if not ahOpen then
+            -- closing the auction house drops the snapshot
+            scanning = false
+            Prices.scanStatus = "Scan stopped: the auction house was closed."
+            ns.UI:Refresh()
+            return
+        end
         local stop = math.min(i + CHUNK, total)
         while i < stop do
             local _, _, count, _, _, _, _, _, _, buyout, _, _, _, _, _, _, itemID = C_AuctionHouse.GetReplicateItemInfo(i)
@@ -308,20 +373,50 @@ local function processScan()
     step()
 end
 
+-- The snapshot is ready. It fires again as item details load, so read each snapshot once.
 ns.On("REPLICATE_ITEM_LIST_UPDATE", function()
     if scanning and Prices.scanStatus == "Waiting for the auction house..." then
+        Prices.scanStatus = "Reading auctions..."
+        processScan()
+    elseif not scanning and ahOpen and time() - lastRead > 120 then
+        -- StealthCombatUI (or another addon) asked for it: read it too
+        scanning = true
+        ns.db.lastFullScan = math.max(ns.db.lastFullScan or 0, time())
         Prices.scanStatus = "Reading auctions..."
         processScan()
     end
 end)
 
+-- Scan by itself when you open the auction house
+local autoTicker
+local function stopAuto() if autoTicker then autoTicker:Cancel() autoTicker = nil end end
+-- Artisan Ledger is the scanner (StealthCombatUI reads its prices through ArtisanLedgerAPI).
+-- If an older StealthCombatUI asks first, its snapshot is read instead and the cooldown is shared.
+function Prices:WillScanAutomatically()
+    return ns.db.settings.autoScan ~= false
+end
+local function tryAuto()
+    if not ahOpen or scanning then stopAuto() return end
+    if lastRequest() + SCAN_COOLDOWN > time() then stopAuto() return end
+    if selling() then return end -- wait until you're back on Browse
+    stopAuto()
+    Prices:StartFullScan(true)
+end
+
 ns.On("AUCTION_HOUSE_SHOW", function()
     ahOpen = true
     ns.UI:ShowScanButton(true)
+    stopAuto()
+    if Prices:WillScanAutomatically() and C_AuctionHouse and C_AuctionHouse.ReplicateItems then
+        -- a moment after opening, so an older StealthCombatUI's own request (at 1s) is seen first
+        C_Timer.After(1.5, tryAuto)
+        if C_Timer.NewTicker then autoTicker = C_Timer.NewTicker(2, tryAuto) end
+    end
 end)
 
 ns.On("AUCTION_HOUSE_CLOSED", function()
     ahOpen = false
+    stopAuto()
     ns.UI:ShowScanButton(false)
 end)
 

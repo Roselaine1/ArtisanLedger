@@ -303,11 +303,11 @@ function O:Build()
     pg = page("craft")
     x, y = 22, -10
     header(pg, "Crafting window", x, y) y = y - 28
-    choices(pg, { { label = "Open beside it", value = "dock" }, { label = "Don't open it", value = "separate" } }, x, y, 2, 160,
-        function() return (S().craftMode == "separate") and "separate" or "dock" end,
+    choices(pg, { { label = "Replace it", value = "replace" }, { label = "Open beside it", value = "dock" }, { label = "Don't open it", value = "separate" } }, x, y, 3, 130,
+        function() return ns.Craft.Mode() end,
         function(v) S().craftMode = v end)
     y = y - 28
-    hint(pg, "When you open a profession, the ledger can open beside it. It never changes or closes Blizzard's window, and closing the ledger leaves your profession open.", x, y)
+    hint(pg, "Replace it: the ledger is your crafting window, and Blizzard's stays hidden (its \"Blizzard window\" button brings it back for one visit). Open beside it: the ledger docks next to Blizzard's window.", x, y)
     y = y - 30 - GAP
 
     header(pg, "Safety", x, y) y = y - 34
@@ -372,7 +372,11 @@ function O:Build()
     p.scanInfo:SetPoint("LEFT", p.scanBtn, "RIGHT", 10, 0)
     p.scanInfo:SetWidth(140)
     p.scanInfo:SetWordWrap(true)
-    y = y - 34
+    y = y - 30
+    checkbox(pg, "Scan when the auction house opens (shares scans with StealthCombatUI)", x, y,
+        function() return S().autoScan ~= false end, function(v) S().autoScan = v end,
+        "One full scan every 15 minutes, never while the Sell tab is open. If StealthCombatUI is installed, both addons read the same scan, so neither uses up the other's allowance.")
+    y = y - 30
     local resetLogBtn = ns.UI.Button(pg, "Clear craft history...", BW, 24)
     resetLogBtn:SetPoint("TOPLEFT", x, y)
     resetLogBtn:SetScript("OnClick", function()

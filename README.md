@@ -11,6 +11,11 @@ Tracks the recipes you haven't learned yet and books the profit or loss of every
 
 Your settings and character data live in `WTF\...\SavedVariables`, not in this folder, so updating never touches them.
 
+## What's new in 2.3
+
+- **Craft all works.** Since patch 10.0 (which Forever is built on), recipe info no longer says how many you can make, so the ledger always thought the answer was zero. It now asks the game with `GetCraftableCount`, the way Skillet does.
+- **The ledger can be your crafting window.** Open a profession and the ledger opens on it while Blizzard's window stays hidden (the same method Skillet uses on Forever). Pick a recipe and press Craft 1, Craft all or Enchant. Closing the ledger closes the profession. **Blizzard window** (top right) brings the normal window back for one visit; Options > Crafting switches between *Replace it*, *Open beside it* and *Don't open it*.
+- **Automatic auction scans.** The ledger scans when you open the auction house (once per 15 minutes, never while the Sell tab is open, which is what tripped Blizzard's Sell-tab error). StealthCombatUI reads these prices through the 2.2 API. An older StealthCombatUI that still scans by itself shares the 15 minutes instead of fighting over them: whichever asks first, the ledger reads that scan, and its prices fill any gaps.
 ## What's new in 2.2.0: works with StealthCombatUI
 
 - **One auction house scanner.** Other addons can now ask Artisan Ledger for prices (see `API.lua`). StealthCombatUI uses this: with Artisan Ledger installed it stops its own scans and its tooltip price line, so the two no longer fight over the one full scan the game allows every 15 minutes.

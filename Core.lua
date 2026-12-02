@@ -24,7 +24,8 @@ local DB_DEFAULTS = {
         anim = "full",           -- race animations: full, low, off
         minimap = { angle = 200, hide = false, lock = false },
         uiScale = 1,
-        craftMode = "dock",      -- "dock": open the ledger beside your profession window; "separate": don't
+        autoScan = true,         -- full auction scan when the AH opens (shared with StealthCombatUI)
+        craftMode = "replace",   -- "replace": the ledger is your crafting window; "dock": beside it; "separate": don't
         textSize = 1,            -- 0.9 small, 1 normal, 1.15 large, 1.3 larger
         colorblind = false,      -- blue/orange instead of green/red for gains and losses
         coinIcons = true,        -- gold/silver/copper coin icons instead of g/s/c letters
