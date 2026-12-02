@@ -136,6 +136,11 @@ Prices.Today = today
 
 function Prices:MarkTrackedDirty() trackedDirty = true end
 
+function Prices:TrackedSet()
+    self:IsTracked(0)
+    return tracked
+end
+
 function Prices:IsTracked(itemID)
     if trackedDirty or not tracked then
         tracked = {}
@@ -330,15 +335,25 @@ local function processScan()
     lastRead = time()
     local total = C_AuctionHouse.GetNumReplicateItems() or 0
     local buckets = {}      -- [itemID] = { {unit, count}, ... }
+    local names = {}        -- [itemID] = name, straight from the listing (no item cache needed)
     local i = 0
 
     local function finish()
         local items = 0
+        local prev = {}
+        for itemID in pairs(buckets) do
+            local e = ns.db.prices.ah[itemID]
+            if e then prev[itemID] = { unit = e.unit, t = e.t } end
+        end
         for itemID, list in pairs(buckets) do
             if not isPoison(itemID) then
                 recordAH(itemID, marketPrice(list), #list)
                 items = items + 1
             end
+        end
+        if ns.Market then
+            local ok, err = pcall(ns.Market.OnScan, ns.Market, buckets, names, prev)
+            if not ok then geterrorhandler()(err) end
         end
         scanning = false
         Prices.lastScanDone = time()
@@ -358,7 +373,8 @@ local function processScan()
         end
         local stop = math.min(i + CHUNK, total)
         while i < stop do
-            local _, _, count, _, _, _, _, _, _, buyout, _, _, _, _, _, _, itemID = C_AuctionHouse.GetReplicateItemInfo(i)
+            local name, _, count, _, _, _, _, _, _, buyout, _, _, _, _, _, _, itemID = C_AuctionHouse.GetReplicateItemInfo(i)
+            if itemID and name and not names[itemID] then names[itemID] = name end
             if itemID and buyout and buyout > 0 and count and count > 0 then
                 local b = buckets[itemID]
                 if not b then b = {} buckets[itemID] = b end

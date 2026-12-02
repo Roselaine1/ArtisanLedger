@@ -243,14 +243,14 @@ function L:BestNow(n)
         local est = rec.out and ns.Recipes:Estimate(u.id)
         if est and est.profit and est.profit > 0 and not seen[rec.out] then
             seen[rec.out] = true
-            list[#list + 1] = { id = u.id, rec = rec, est = est, can = canMake(rec) }
+            list[#list + 1] = { id = u.id, rec = rec, est = est, can = canMake(rec), score = est.profit * ns.Market:SellFactor(rec.out) }
         end
     end
-    -- what you can make right now first, then by profit
+    -- what you can make right now first, then by profit you can actually sell (flooded markets sink)
     table.sort(list, function(a, b)
         local ra, rb = a.can > 0, b.can > 0
         if ra ~= rb then return ra end
-        return a.est.profit > b.est.profit
+        return a.score > b.score
     end)
     while #list > n do table.remove(list) end
     return list
@@ -403,6 +403,12 @@ function L:Build()
     -- footer
     f.foot = text(f, 13) f.foot:SetPoint("BOTTOMLEFT", 36, 20)
     f.health = text(f, 12) f.health:SetPoint("LEFT", f.foot, "RIGHT", 30, 0)
+    -- price moves and cooldowns: one quiet line, details on hover
+    f.news = CreateFrame("Button", nil, f)
+    f.news:SetSize(260, 20) f.news:SetPoint("LEFT", f.health, "RIGHT", 30, 0)
+    f.news.t = text(f.news, 12) f.news.t:SetPoint("LEFT")
+    f.news:SetScript("OnEnter", function(self) L:NewsTooltip(self) end)
+    f.news:SetScript("OnLeave", function() GameTooltip:Hide() end)
     f.hint = text(f, 11, "RIGHT") f.hint:SetPoint("BOTTOMRIGHT", -40, 20)
     f.hint:SetText("|cff9a9a9a" .. K("Click") .. " a recipe for everything about it   " .. K("Right-click") .. " set a price   " .. K("Ctrl-click") .. " preview|r")
 
@@ -540,7 +546,9 @@ function L:FillOverview()
             local short, where = sourceShort(e.rec)
             local col = short == "Reputation" and "|cff80c8ff" or short == "Trainer" and "|cffe8e0c0" or short == "Vendor" and "|cff80c8ff" or "|cffff9933"
             local alts = ns.Alts:KnownBy(e.id, true)
+            local pat = ns.Market:PatternText(e.rec, e.est.profit)
             if #alts > 0 then r.sub:SetText(ns.Alts:Names(alts, 2) .. " |cff9a9a9aknows it already|r")
+            elseif pat then r.sub:SetText(ns.Good(pat))
             else r.sub:SetText(col .. short .. (where and (": " .. where) or "") .. "|r") end
             r.cols[1]:SetText(ns.Profit(e.est.profit, true))
             r:Show()
@@ -801,7 +809,7 @@ function L:BuildDetail()
     end
     d.sumSec = section(d, "The sum")
     d.sum = {}
-    for i = 1, 4 do
+    for i = 1, 5 do
         local l = text(d, 13) local v = text(d, 13, "RIGHT")
         d.sum[i] = { l = l, v = v }
     end
@@ -842,7 +850,7 @@ function L:LayoutDetail(learn)
     sec:ClearAllPoints() sec:SetPoint("TOPLEFT", 0, below) sec:SetWidth(pw)
     for i, s in ipairs(d.sum) do
         s.l:ClearAllPoints() s.l:SetPoint("TOPLEFT", sec, "BOTTOMLEFT", 10, -8 - (i - 1) * 24)
-        s.v:ClearAllPoints() s.v:SetPoint("TOPRIGHT", sec, "BOTTOMRIGHT", -10, -8 - (i - 1) * 24) s.v:SetWidth(200)
+        s.v:ClearAllPoints() s.v:SetPoint("TOPRIGHT", sec, "BOTTOMRIGHT", -10, -8 - (i - 1) * 24) s.v:SetWidth(math.max(200, pw - 220))
         s.l:SetShown(not learn) s.v:SetShown(not learn)
     end
     d.learnText:ClearAllPoints() d.learnText:SetPoint("TOPLEFT", d.learnSec, "BOTTOMLEFT", 10, -10) d.learnText:SetWidth(pw - 20)
@@ -918,6 +926,8 @@ function L:FillDetail()
             lines[#lines + 1] = "|cffffd100" .. short .. "|r" .. (where and ("  " .. where) or "")
             if short == "Unknown" then lines[#lines + 1] = "|cff9a9a9aNo public source documents it yet, and the game lists none.|r" end
         end
+        local pat = ns.Market:PatternText(rec, est.profit)
+        if pat then lines[#lines + 1] = ns.Good(pat) .. "  |cff9a9a9a(shift-click the recipe to find it)|r" end
         lines[#lines + 1] = " "
         lines[#lines + 1] = "|cff9a9a9aIf you learned it: costs " .. (est.cost and ns.Money(est.cost) or "?") .. ", sells for " .. (est.value and ns.Money(est.value) or "?") .. ".|r"
         d.learnText:SetText(table.concat(lines, "\n"))
@@ -927,10 +937,19 @@ function L:FillDetail()
         local rows = {
             { "Materials", est.cost and ns.Money(est.cost) or "|cffff9933some prices missing|r" },
             { "Sells for |cff9a9a9a(" .. how .. ")|r", est.value and ns.Money(est.value) or "|cffff9933no price yet|r" },
-            { "Profit per craft", ns.Profit(est.profit) },
-            { "Making all " .. can .. " you can", can > 0 and est.profit and ns.Profit(est.profit * can) or "|cff9a9a9a-|r" },
+            { "Profit per craft", ns.Profit(est.profit) .. ((can > 1 and est.profit) and ("   |cff9a9a9aall " .. can .. ":|r " .. ns.Profit(est.profit * can)) or "") },
         }
-        for i, s in ipairs(d.sum) do s.l:SetText("|cffc8c8c8" .. rows[i][1] .. "|r") s.v:SetText(rows[i][2]) end
+        local supply = rec.out and ns.Market:SupplyText(rec.out)
+        if supply then rows[#rows + 1] = { "Market", supply } end
+        local real = rec.out and ns.Market:RealProfit(rec.out)
+        if real then
+            rows[#rows + 1] = { "Your sales |cff9a9a9a(" .. real.sold .. " sold)|r",
+                ns.Money(real.each, false, true) .. " each" .. (real.profitEach and ("   |cff9a9a9areal profit|r " .. ns.Profit(real.profitEach, true)) or "") }
+        end
+        for i, s in ipairs(d.sum) do
+            local r = rows[i]
+            s.l:SetText(r and ("|cffc8c8c8" .. r[1] .. "|r") or "") s.v:SetText(r and r[2] or "")
+        end
     end
     -- actions
     local open = ns.Recipes.currentProfession == rec.prof
@@ -1024,6 +1043,12 @@ function L:Tooltip(row, e)
     GameTooltip:AddDoubleLine("Costs you", est.cost and ns.Money(est.cost) or "?", 0.8, 0.8, 0.8, 1, 1, 1)
     GameTooltip:AddDoubleLine("Sells for", est.value and ns.Money(est.value) or "?", 0.8, 0.8, 0.8, 1, 1, 1)
     GameTooltip:AddDoubleLine("Profit", ns.Profit(est.profit), 0.8, 0.8, 0.8, 1, 1, 1)
+    local supply = e.rec.out and ns.Market:SupplyText(e.rec.out)
+    if supply then GameTooltip:AddDoubleLine("Market", supply, 0.8, 0.8, 0.8, 1, 1, 1) end
+    local real = e.rec.out and ns.Market:RealProfit(e.rec.out)
+    if real then GameTooltip:AddDoubleLine("Your sales (" .. real.sold .. ")", ns.Money(real.each) .. " each", 0.8, 0.8, 0.8, 1, 1, 1) end
+    local pat = e.learn and ns.Market:PatternText(e.rec, est.profit)
+    if pat then GameTooltip:AddLine(pat, 0.4, 1, 0.4, true) end
     if e.learn then
         local short, where = sourceShort(e.rec)
         GameTooltip:AddLine(" ")
@@ -1031,6 +1056,30 @@ function L:Tooltip(row, e)
     end
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine("Click for everything about it", 0.5, 0.8, 1)
+    GameTooltip:Show()
+end
+
+function L:NewsTooltip(owner)
+    GameTooltip:SetOwner(owner, "ANCHOR_TOP")
+    local moves = ns.Market:Moves()
+    if #moves > 0 then
+        GameTooltip:AddLine("Price moves since the scan before", 1, 0.82, 0)
+        for i = 1, math.min(10, #moves) do
+            local m = moves[i]
+            GameTooltip:AddDoubleLine(ns.Market:MoveText(m), ns.Money(m.old, true, true) .. " -> " .. ns.Money(m.new, true, true), 1, 1, 1, 0.8, 0.8, 0.8)
+        end
+    end
+    local cds = ns.Market:Cooldowns()
+    if #cds > 0 then
+        if #moves > 0 then GameTooltip:AddLine(" ") end
+        GameTooltip:AddLine("Cooldowns", 1, 0.82, 0)
+        for i = 1, math.min(10, #cds) do
+            local c = cds[i]
+            local left = c.ready - time()
+            local when = c.isReady and ns.Good("ready") or (left >= 3600 and (math.floor(left / 3600) .. "h " .. math.floor(left % 3600 / 60) .. "m") or (math.ceil(left / 60) .. "m"))
+            GameTooltip:AddDoubleLine(c.name .. " |cff9a9a9a" .. c.who .. "|r", when, 1, 1, 1, 1, 1, 1)
+        end
+    end
     GameTooltip:Show()
 end
 
@@ -1240,11 +1289,14 @@ function L:Refresh(keep)
             setIcon(r, e.rec.out, e.rec.icon)
             local name = qualityName(e.rec.out, e.rec.n)
             if not state.prof and e.profName then name = name .. " |cff777777" .. e.profName:sub(1, 3) .. "|r" end
+            local sup = not e.learn and e.rec.out and ns.Market:Supply(e.rec.out)
+            if sup and sup.level == "flooded" then name = name .. "  |cffff6666flooded|r" end
             r.name:SetText(name)
             r.cols[1]:SetText(ns.Profit(e.est and e.est.profit, true))
             if e.learn then
+                local pat = ns.Market:PatternFor(e.rec)
                 local short = sourceShort(e.rec)
-                r.cols[2]:SetText("|cff9a9a9a" .. short .. "|r")
+                r.cols[2]:SetText(pat and ns.Good("AH " .. ns.Money(pat.price, true, true)) or ("|cff9a9a9a" .. short .. "|r"))
             else
                 r.cols[2]:SetText(e.can > 0 and ns.Good("x" .. e.can) or "|cff6f6f6f-|r")
             end
@@ -1293,6 +1345,12 @@ function L:Refresh(keep)
     local s = ns.session
     f.foot:SetText(("Session %s |cff888888(%d crafts)|r"):format(ns.Profit(s.value - s.cost, true), s.crafts))
     f.health:SetText(ns.UI:PriceHealth())
+    local moves, ready = #ns.Market:Moves(), ns.Market:ReadyCount()
+    local bits = {}
+    if moves > 0 then bits[#bits + 1] = "|cffff9933" .. moves .. (moves == 1 and " price move" or " price moves") .. "|r" end
+    if ready > 0 then bits[#bits + 1] = ns.Good(ready .. (ready == 1 and " cooldown ready" or " cooldowns ready")) end
+    f.news.t:SetText(table.concat(bits, "   "))
+    f.news:SetShown(#bits > 0)
 end
 
 -- refreshes are batched: prices and bags can change many times a second

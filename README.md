@@ -12,6 +12,14 @@ Your settings and character data live in `WTF\...\SavedVariables`, not in this f
 
 Without GitHub Desktop: download `ArtisanLedger-v….zip` from the [latest release](https://github.com/Roselaine1/ArtisanLedger/releases/latest) and unzip it so the `ArtisanLedger` folder lands in `_forever_\Interface\AddOns`.
 
+## What's new in 2.5: what sells, what pays, what moved
+
+- **Does it sell?** Every full scan counts how many of each item are listed, and the drop between scans estimates how many sell a day. The recipe page and tooltips show it ("34 listed, ~6 sell a day"), flooded items are marked in the list, and **Best to craft now** ranks by profit you can actually sell, so flooded markets sink.
+- **Patterns worth buying.** Scans spot patterns, plans and formulas on the AH for recipes you don't know. **Worth learning** and **To learn** show the price and how many crafts it takes to pay for itself. Shift-click to search for it.
+- **Real profit.** "Auction successful" mail is read (once, however often you open the mailbox): the recipe page shows what your sales really brought in after the AH cut, and the real profit against what your crafts cost.
+- **Price moves.** After a scan, big changes (30% or more) on things you craft or craft with are printed in chat and listed at the bottom of the ledger.
+- **Cooldowns** on all your characters, at the bottom of the ledger when one is ready (hover for the list).
+
 ## What's new in 2.4.3: tidier material lists
 
 - **Material rows are spread out evenly** (shopping list, Level up, a recipe's materials): name, have / need, price, a slot of its own for the Farm button, then where to get it. The Farm button used to sit on top of the price. The name column grows with the window.

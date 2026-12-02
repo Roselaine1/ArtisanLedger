@@ -122,6 +122,7 @@ function Recipes:Scan()
     ns.char.professions[prof.professionID] = p
     self.currentProfession = prof.professionID
     ns.Prices:MarkTrackedDirty()
+    if ns.Market then ns.Market:ScanCooldowns(p.known) end
     ns.UI:Refresh()
 end
 

@@ -142,7 +142,7 @@ ArtisanLedgerDB = { characters = { ["Player-Realm"] = { professions = { [1] = { 
                                    ["Player-1111-00FF00AA"] = { name = "Alt", professions = { [333] = { name = "Enchanting", known = {}, unknown = {} } }, log = {}, totals = { crafts = 2, cost = 100, value = 300 } } } }
 local registered
 Settings = { RegisterCanvasLayoutCategory = function(c, n) registered = n return {} end, RegisterAddOnCategory = function() end }
-for _, f in ipairs({ "Core.lua", "Themes.lua", "Prices.lua", "Recipes.lua", "Tracker.lua", "RepData.lua", "Reputation.lua", "SourceData.lua", "Sources.lua", "Disenchant.lua", "Gold.lua", "Bank.lua", "Alts.lua", "Materials.lua", "Farm.lua", "Leveling.lua", "Skin.lua", "History.lua", "UI.lua", "Craft.lua", "Shopping.lua", "Ledger.lua", "Side.lua", "Anim.lua", "Options.lua", "Minimap.lua", "API.lua" }) do
+for _, f in ipairs({ "Core.lua", "Themes.lua", "Prices.lua", "Recipes.lua", "Tracker.lua", "Market.lua", "RepData.lua", "Reputation.lua", "SourceData.lua", "Sources.lua", "Disenchant.lua", "Gold.lua", "Bank.lua", "Alts.lua", "Materials.lua", "Farm.lua", "Leveling.lua", "Skin.lua", "History.lua", "UI.lua", "Craft.lua", "Shopping.lua", "Ledger.lua", "Side.lua", "Anim.lua", "Options.lua", "Minimap.lua", "API.lua" }) do
     assert(loadfile(dir .. f))("ArtisanLedger", ns)
 end
 local fire = function(e, ...) eventScripts(nil, e, ...) end
@@ -1431,6 +1431,81 @@ do
     AuctionHouseFrame = nil
 end
 
+-- ===== 2.5: market (supply, patterns, sales, price moves, cooldowns)
+do
+    local M = ns.Market
+    ns.db.recipes[8201] = { n = "Rugged Armor Kit", prof = 165, out = 15564, r = { { id = 8170, q = 4 } } }
+    ns.db.recipes[8202] = { n = "Runic Leather Gauntlets", prof = 165, out = 15091, r = { { id = 8170, q = 8 } } }
+    ns.Prices:MarkTrackedDirty()
+    ns.db.supply = {}
+    -- first scan: 40 kits listed
+    M:OnScan({ [15564] = { { 500, 20 }, { 520, 20 } } }, {}, {})
+    eq(M:Supply(15564).listed, 40, "listed quantity recorded")
+    eq(M:Supply(15564).perDay, nil, "no sales speed after one scan")
+    -- a day later: 30 listed -> about 10 sold a day
+    now = now + 86400
+    M:OnScan({ [15564] = { { 500, 30 } } }, {}, {})
+    local s = M:Supply(15564)
+    assert(s.perDay and s.perDay > 2 and s.perDay < 11, "sales per day from the drop")
+    eq(s.level, "selling", "a few days of stock is selling")
+    -- a flooded market sinks in Best to craft
+    ns.db.supply[15091] = { q = 200, a = 50, t = now, rate = 2, rn = 3, usual = 50 }
+    eq(M:Supply(15091).level, "flooded", "100 days of stock is flooded")
+    eq(M:SellFactor(15091), 0.25, "flooded profit counts for less") eq(M:SellFactor(15564), 1, "selling counts in full")
+    assert(M:SupplyText(15091):find("flooded"), "text says flooded")
+    -- sold out: tracked item missing from the scan = none listed
+    now = now + 86400
+    M:OnScan({}, {}, {})
+    eq(M:Supply(15564).listed, 0, "missing from the scan = none listed") eq(M:Supply(15564).level, "none", "nobody sells it")
+
+    -- patterns: a recipe you don't know, on the AH
+    ns.db.recipes[8203] = { n = "Wicked Leather Headband", prof = 165, out = 15095, r = { { id = 8170, q = 12 } } }
+    M:OnScan({ [15758] = { { 90000, 1 }, { 120000, 1 } } }, { [15758] = "Pattern: Wicked Leather Headband" }, {})
+    local pat = M:PatternFor(ns.db.recipes[8203])
+    assert(pat and pat.price == 90000, "cheapest pattern listing found")
+    assert(M:PatternText(ns.db.recipes[8203], 15000):find("pays back after 6 crafts"), "payback in crafts")
+    eq(M.PatternName("Plans: Arcanite Reaper"), "Arcanite Reaper", "plans recognised")
+    eq(M.PatternName("Linen Cloth"), nil, "ordinary items aren't patterns")
+
+    -- price moves on things you craft with
+    ns.db.prices.ah[8170] = { unit = 15000, t = now }
+    M:OnScan({ [8170] = { { 15000, 10 } } }, {}, { [8170] = { unit = 9000, t = now - 3600 } })
+    local moves = M:Moves()
+    eq(#moves, 1, "one big move") eq(moves[1].id, 8170, "on the reagent")
+    ns.db.prices.ah[8170] = { unit = 15100, t = now }
+    M:OnScan({ [8170] = { { 15100, 10 } } }, {}, { [8170] = { unit = 15000, t = now - 3600 } })
+    eq(#M:Moves(), 0, "small changes aren't moves")
+
+    -- sales from mail: counted once, however often the mailbox refreshes
+    ns.db.sales, ns.db.salesSeen = {}, {}
+    local inbox = { { "seller", ns.ItemInfo(15564) or "Rugged Armor Kit", "Buyer", 5000, 0, 0, 250, 0, 0, 0, 5 } }
+    GetInboxNumItems = function() return #inbox end
+    GetInboxInvoiceInfo = function(i) return unpack(inbox[i]) end
+    GetInboxHeaderInfo = function() return nil, nil, nil, nil, 0, 0, 29.5 end
+    M:ReadMail() M:ReadMail()
+    now = now + 600
+    M:ReadMail()
+    eq(ns.db.sales[15564] and ns.db.sales[15564].n, 5, "five sold, counted once")
+    local real = M:RealProfit(15564)
+    eq(real.each, 950, "net per unit after the AH cut")
+    assert(real.costEach, "cost per unit known") eq(real.profitEach, real.each - real.costEach, "real profit")
+    -- a second, different sale adds up
+    inbox[2] = { "seller", inbox[1][2], "Other", 3000, 0, 0, 150, 0, 0, 0, 3 }
+    M:ReadMail()
+    eq(ns.db.sales[15564].n, 8, "second sale added")
+
+    -- cooldowns
+    C_TradeSkillUI.GetRecipeCooldown = function(id) if id == 8201 then return 7200 end return 0 end
+    M:ScanCooldowns({ [8201] = true, [8202] = true })
+    local cds = M:Cooldowns()
+    assert(#cds >= 1 and cds[1].name == "Rugged Armor Kit", "cooldown recorded")
+    eq(M:ReadyCount(), 0, "not ready yet")
+    now = now + 7300
+    eq(M:ReadyCount(), 1, "ready after the cooldown")
+    C_TradeSkillUI.GetRecipeCooldown = nil
+    ns.char.cooldowns = nil
+end
+
 -- ===== 2.2: auction scans shared with StealthCombatUI
 do
     fire("AUCTION_HOUSE_CLOSED")
@@ -1457,6 +1532,7 @@ do
     eq(requests, 1, "scans by itself when the AH opens")
     fire("REPLICATE_ITEM_LIST_UPDATE")
     eq(ns.db.prices.ah[4306] and ns.db.prices.ah[4306].unit, 300, "snapshot read")
+    assert(ns.db.supply[2589] and ns.db.supply[2589].q == 25, "a full scan records how many are listed")
     fire("REPLICATE_ITEM_LIST_UPDATE")
     eq(ns.Prices:IsScanning(), false, "the repeat event doesn't read it twice")
     fire("AUCTION_HOUSE_CLOSED")
