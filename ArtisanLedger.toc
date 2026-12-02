@@ -1,0 +1,36 @@
+## Interface: 16001
+## Title: Artisan Ledger
+## Notes: Tracks unlearned and reputation recipes and the profit or loss of every craft. Prices come from its own auction house scans and vendor visits; no auction addon needed. The window is styled and animated after your character's race.
+## Author: You
+## Version: 2.1.2
+## SavedVariables: ArtisanLedgerDB
+## SavedVariablesPerCharacter: ArtisanLedgerCharDB
+## IconTexture: Interface\Icons\INV_Misc_Note_01
+## AddonCompartmentFunc: ArtisanLedger_OnAddonCompartmentClick
+
+Core.lua
+Themes.lua
+Prices.lua
+Recipes.lua
+Tracker.lua
+RepData.lua
+Reputation.lua
+SourceData.lua
+Sources.lua
+Disenchant.lua
+Gold.lua
+Bank.lua
+Alts.lua
+Materials.lua
+Farm.lua
+Leveling.lua
+Skin.lua
+History.lua
+UI.lua
+Craft.lua
+Shopping.lua
+Ledger.lua
+Side.lua
+Anim.lua
+Options.lua
+Minimap.lua

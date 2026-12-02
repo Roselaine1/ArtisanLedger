@@ -1,0 +1,359 @@
+# Artisan Ledger (WoW Forever 1.60.1)
+
+Tracks the recipes you haven't learned yet and books the profit or loss of every craft you make. It needs no TSM, Auctionator or any other auction addon, because it collects its own prices. The window is styled after your character's race.
+
+## Installing and updating with GitHub Desktop
+
+1. Close WoW, then delete or move your old `ArtisanLedger` folder out of `_forever_\Interface\AddOns`.
+2. In GitHub Desktop: **File > Clone repository**, pick `Roselaine1/ArtisanLedger`, and set **Local path** to
+   `...\_forever_\Interface\AddOns\ArtisanLedger` (the folder must be named exactly `ArtisanLedger`).
+3. To update later: open GitHub Desktop, choose the ArtisanLedger repository, click **Fetch origin**, then **Pull origin**. Then `/reload` or restart the game.
+
+Your settings and character data live in `WTF\...\SavedVariables`, not in this folder, so updating never touches them.
+
+## What's new in 2.1.2: loot alerts only for real loot
+
+- **Loot alerts no longer fire on gear swaps.** They used to watch your bags, so gear going back into your bags (from StealthCombatUI's Wardrobe or by hand), the bank or mail looked like new loot. They now come only from the game's own loot messages: "You receive loot" for drops, plus "You receive item" for quest rewards and opened containers, except at vendors, the auction house, mail and trade, where that message means a purchase.
+
+## What's new in 2.1.1
+
+- **Poisons are removed from the addon entirely.** The Poisons window is never scanned, poison crafts aren't booked, poisons and their reagents are never priced or recorded at the auction house or vendors, and their tooltips get no ledger lines. Anything older versions saved about poisons (the profession, its recipes, past crafts and their totals, prices, shopping-list entries) is deleted when you log in.
+
+## What's new in 2.1: alt tracking, and poisons count again
+
+- **Characters are stored like an alt tracker.** All your characters live in one account-wide database, keyed by realm and name, and each one's data stays separate. When you log in, older saved copies of the same character are merged into one record.
+- **A snapshot of each character** is refreshed while you play them: level, gold, zone, bags, bank and professions.
+- **From any character you can see all of them:**
+  - **Item tooltips:** how many each character has, split into bags and bank.
+  - **Shopping list:** notes how many your alts have, so you can mail instead of buy.
+  - **Recipes:** "also known by Rose Elaine". In "Worth learning", a recipe one of your alts already knows says so.
+  - **More > Your characters:** levels, gold (with the total), professions and when you last played each. Click a character to open their ledger, or right-click to forget them.
+
+## What's new in 2.0.1: fixes
+
+- **No more duplicate professions.** The game can report a profession under two different IDs, depending on timing, and each was saved separately. Each profession now has one fixed ID, and the copies already saved are merged, keeping every recipe.
+- **Other characters' professions are cleaned up.** A few seconds after login, each character's professions are checked against the game's own list, and any profession the character doesn't have (for example a mage's Tailoring) is removed. Cooking, First Aid, Fishing and Poisons are never removed this way. You can also right-click a profession button in the main window to remove it by hand.
+
+## What's new in 2.0: the remodel
+
+- **New main window** (minimap button, or the addon list):
+  - **Left:** your recipes, with filters for Profitable, All known, To learn and Short on materials. Profession buttons and a search box sit along the top; the search matches recipes and materials.
+  - **Right:** an overview with "Best to craft now", "Worth learning" (with where to learn each) and your shopping list. Click any recipe and the right side shows everything about it:
+    - cost, sell price, profit and how many you can make;
+    - each material with have/need, price, where to get it and a Farm button;
+    - the full sum;
+    - Craft 1, Craft all, and **Add to shopping list** with a quantity.
+  - **More...** opens everything else: crafts log, gold, bag values, price history, reputation recipes, leveling route, materials and farming.
+- **Side panel beside your profession window.** It follows the recipe you click in Blizzard's list and shows its cost, profit and materials, with Craft and + List buttons. It also shows your best crafts, recipes worth learning and your shopping list. It never changes Blizzard's window.
+- **Shopping list:**
+  - Add recipes (with a count) or materials.
+  - It counts what you already have in your bags and bank, and updates "still to buy" as you buy, loot, mail or craft. Crafting a listed recipe counts it down.
+- **Auction house shopper.** When you open the auction house with things to buy, a panel opens beside it.
+  - It searches the first item and shows the price for exactly the amount you're missing, using the cheapest listings.
+  - **Buy** asks the auction house for the exact current total, then **Confirm** buys it.
+  - It warns you if that's more than you usually pay, or if fewer are for sale than you need.
+  - Once you have enough, it moves on to the next item by itself. Skip, Search again, or click any item on the list to shop for it.
+
+## What's new in 1.11.2: the ledger leaves your profession window alone
+
+- **The ledger and Blizzard's crafting window are now independent.** When you open a profession, the ledger opens beside it, like it used to. That's all it does.
+  - It never hides, shrinks, moves or closes Blizzard's window.
+  - It never puts anything on top of it.
+  - Closing the ledger leaves your profession open.
+  - You craft in Blizzard's window as normal. The ledger's craft bar also works while that window is open.
+- **The "Replace" crafting-window option is gone.** If you had it on, it switches to "Open beside it". The other option, "Don't open it", keeps the ledger from opening with your professions.
+- **The invisible "Open profession" button is gone.** The craft bar now just says which profession to open from your spellbook.
+
+## What's new in 1.11.1: fix
+
+- **Fixed: the profession window could blink open and shut.** The invisible button behind the craft bar's Open button could be left sitting over Blizzard's crafting window. Clicking there cast the profession again and closed it. That button now gets out of the way the moment any profession window opens, follows the ledger when it moves or docks, and never shows while a profession is open.
+- **Safer "Replace" mode.** Blizzard's window is only hidden once the ledger has actually opened. If the ledger can't open, you keep the normal window and a message in chat says why.
+
+## What's new in 1.11: Best to make
+
+- **A new tab, Best to make,** shows what the character you're playing can make for profit. It never shows an alt you're looking at. Only recipes you know that make money at today's prices are listed; poisons are left out.
+- **Columns:** how many you can make with your bags and bank, profit per craft, and margin (profit for what you spend).
+- **Three views:**
+  - **Most profit:** biggest earners first.
+  - **Ready now:** only what you have the materials for, ranked by the total if you make them all.
+  - **Best margin:** most profit for the gold you spend.
+- **The footer** shows the total if you made everything you can.
+- **The tooltip** shows the full sum and how many listings the auction house had. Few listings means it may sell slowly or the price is one seller's guess.
+- **Click a recipe** to get it ready in the craft bar.
+
+## What's new in 1.10.1: fixes
+
+- **Opening your profession works again.** Pick a recipe, and the craft bar's **Open <profession>** button opens the window on that recipe; then press Craft. The game only allows this from a real click on a special secure button, so the button sits over the craft bar. It steps aside during combat, when the game doesn't allow it anyway.
+- **More accurate material costs.** Auction searches now use the same "market" price as the full scan: the price at the cheapest 20% of what's listed. One cheap single no longer makes a whole stack look cheap.
+- **Materials you make yourself have a cost.** Bolts, cured hides, bars and the like are costed at what it costs you to craft them, or the auction price if that's cheaper.
+- **See the whole sum.** Recipe tooltips list each material with where its price comes from (auction and how old, vendor, "if you craft it", or your own price), then the total cost, what it sells for (after the AH cut) and the profit. If a number looks wrong, you can see exactly which price causes it, and right-click to set your own.
+
+## What's new in 1.10: farm runs and routes
+
+- **Start farming any material.** Open it under Materials > By material and click **[ Start farming this ]**.
+- **A farm bar appears** showing what you've looted, items per hour and gold per hour (at auction prices). Drag it anywhere.
+- **The ledger learns the spots.** Every time you gather or skin a crafting material, it remembers where.
+- **Best loop.** With two or more known spots on your map, it plans the shortest loop through them and re-plans when you find a new one. Spots it hasn't seen in a while stay on the loop, because nodes respawn at random among their spawn points.
+- **On the world map,** the loop is drawn as dots and lines, with the next spot in green.
+- **An arrow on the farm bar** points to the next spot and shows the distance in yards. It moves on by itself when you get there or loot nearby. **Skip** jumps a spot and **Replan** starts from where you stand.
+- **Your real rates.** Stopping a run saves items per hour per zone. The material's details then show "Your best farms" (once a zone has 5 minutes of farming) and which maps have routes ready.
+- **GatherMate2.** If it's installed, its known herb and ore nodes are added to the loop straight away.
+- **Limits:** directions don't work inside instances, because the game hides your position there. Routes are per map.
+
+## What's new in 1.9
+
+- **A new Materials area**, with two views:
+  - **By material:** every material your recipes use, grouped by type (leather, cloth, herbs, ore and gems, bars, elemental, enchanting, vendor supplies). Each line shows how many you have (bags and bank), the price each and how to get it.
+    - Click a material to see where to farm it and what level of mobs to hunt, the zones you've personally looted it in most, and which recipes use it.
+    - Search matches zones too, so typing "Feralas" lists everything you can farm there.
+  - **By recipe:** each recipe opens to show its materials, with have and need counts and how to get each one. Click a material to jump to its farming details.
+- **The ledger learns where you farm.** Every time you loot a crafting material, it notes the zone, and the busiest zones show first.
+- **Forever's new materials are covered:** Heavy Thorium Ore (Mount Hyjal), Pyrite, Bauxite, Pitchblende, Frilled Lichen, Azerothium and Heavy Thorium Bars, and the Cerulean, Magenta and Viridian dyes.
+- **Rogue poisons are left out** of profit lists, craft totals and skill-up tips. Pick Poisons in the profession menu to see them, or turn them back on in Options > Crafting.
+- **Updated recipe sources** from Wowhead's WoW Forever guides (patch 1.60.1):
+  - Tailoring: about 100 vendor and drop sources, including the Mount Hyjal, Zephras Isle and Scarlet Enclave patterns and the early-dungeon Filigreed sets.
+  - Alchemy: Forever's dropped elixir and potion recipes.
+
+## What's new in 1.8.1
+
+- **Easier-to-read item tooltips.** All of the ledger's lines now sit in one block:
+  - The best choice comes first, with a check mark and in green.
+  - The other choices follow on their own lines, with amounts lined up on the right.
+  - Prices you've seen show underneath in a quieter grey, with short ages like "9h ago".
+
+## What's new in 1.8: easier to use
+
+- **Four areas instead of eight tabs.**
+
+  | Area | Views |
+  |---|---|
+  | Professions | Known, To learn, Level up |
+  | Money | Crafts, Gold |
+  | Items | Bags, Prices |
+  | Reputation | Mine, Buyable, All |
+
+  Switch views with the buttons beside the search box.
+- **Menus instead of cycling buttons.** Character, profession and gold period are menus that show everything at once, with each profession's skill.
+- **It remembers your place.** Each character reopens on its last view, profession, sort order, scroll position and folded sections.
+- **Crafting is deliberate.** Clicking a recipe gets it ready in a craft bar at the bottom. The bar has a quantity box, Max and a Craft button, and tells you how many you can make, including what's in your bank. Batches whose materials cost more than 5 gold ask first; you can change the limit in Options.
+- **Grouped craft log.** Repeated crafts become one row ("Nightscape Cloak x10"). Click it to see each craft.
+- **A shopping list in Level up.** It lists every material the rest of the route needs, minus what earlier steps make and what's in your bags and bank. With the auction house open, click a material to search for it.
+- **Bank counting.** Visit your bank once and the ledger remembers what's there.
+- **Getting started.** A checklist shows until you're set up: open your professions, scan the AH, visit a vendor, craft something. The **?** button brings it back, along with every mouse shortcut.
+- **A hint line under the list** says what the row under your mouse responds to.
+- **Every dash explained.** Tooltips say why a price is missing and how to fix it. Old prices fade.
+- **Price freshness** shows in the footer: fresh, a few days old, or time to rescan.
+- **Empty search results help you on.** If nothing matches, the ledger says which other views have matches, with a button to jump there.
+- **Coin icons and short numbers.** Large sums drop the copper.
+- **Accessibility options:** a colorblind-friendly blue and orange option, and four text sizes.
+- **Resizable window.** Drag the bottom-right corner. More rows appear as it grows.
+- **Mini bar.** The **_** button shrinks the ledger to a small bar showing your session profit and your next cheap skill-up.
+- **Loot alerts:** click to dismiss, Shift-drag to move.
+- **Options in three sections:** Look and feel, Crafting, Prices and data.
+
+## What's new in 1.7.1
+
+- **Painted backgrounds** for the Alliance styles: Night Elf, Human, Dwarf, Gnome and High Order.
+  - Each painting keeps its real shape. The window crops it instead of squashing it.
+  - The animations follow the painted lights: lamps flicker, the forge channels glow, the moon and the sun get a soft halo.
+- The search box and the footer now sit on darker backing, so text stays readable over bright art.
+- The Horde styles still use the old generated art for now.
+
+## What's new in 1.7
+
+- **Level tab: the cheapest way to 300.** Pick a profession with the profession button and the tab shows two lists:
+  - **Cheapest skill-ups right now.** These are your known recipes that still give points. Each recipe uses its real colour from your last scan: orange always gives a point, yellow usually does, green sometimes does. The list is ranked by what each point is expected to cost at your prices.
+  - **Route to 300.** This is a step-by-step route from your current skill, with craft counts and the cost of each step. It also shows when to train Journeyman, Expert and Artisan, and the total to 300 appears in the footer. The routes were computed by wowforever.be from Forever's own game data (build 1.60.1). They cover all eight crafting and secondary professions with routes: Leatherworking, Blacksmithing, Tailoring, Enchanting, Alchemy, Engineering, Cooking and First Aid. Steps whose recipe you haven't learned yet are marked, and their tooltip says where to get the recipe.
+  - Left-click a row to craft it, or Alt-click to craft all you can.
+- New option: the plan can subtract what you can sell the crafts for (on by default), or count reagents only.
+
+## What's new in 1.6
+- **Each character is separate.** Characters are now keyed by the game's permanent character ID. Older versions could merge characters into one shared "Player" slot when Forever's API hid the name; those mixed slots are removed on first login, so open each profession window once to rescan.
+  - A **character switcher** in the toolbar lets you browse any of your characters' recipes, crafts and gold. It always starts on the character you're playing.
+  - Your craft log moves into your character's own record.
+- **Gold tab:** money earned and spent per character, by where it happened:
+  - vendors (including repairs), auction house buyouts and deposits, auction sales collected from mail, other mail
+  - trainers, loot, quests, flight paths, trades and other
+  - View it for this session, today, the last 7 days or all time.
+- **Bags tab:** every sellable item in your bags with its vendor, auction (after the cut) and expected disenchant value. The best choice is in green.
+  - Hover an item for the disenchant odds and material prices.
+  - The footer shows what your bags are worth at the best value.
+- **Disenchant values** follow Forever's tables, keyed to the required level on the tooltip. Green armor gives mostly dust and weapons mostly essence. Blues give a shard, with a small Nexus Crystal chance at high level. Epics give a shard, or a Nexus Crystal above level 50.
+  - Values use auction prices for the materials, after the cut.
+  - Material prices join price history, so the Market tab charts them.
+- **Every item tooltip** shows a "Best:" line comparing vendor, auction and disenchant.
+- **Loot alerts:** when a green or better item lands in your bags, a popup shows what it's worth each way, with the best option highlighted.
+  - It stays quiet at vendors, the AH, mail, banks, trades and while crafting.
+  - You can turn it off in Options.
+- **Full AH price list:** every full scan already saves the current price of every item on the auction house, which powers all of the above.
+- **Crafting window** setting (Options > Crafting window):
+  - **Separate:** works as before.
+  - **Dock beside (default):** the ledger opens on Recipe Profits beside your profession window and closes with it.
+  - **Replace (beta):** Blizzard's window stays open (the game needs it for crafting) but is shrunk out of sight, and you craft from the ledger. Enchants bring Blizzard's window back because they need a target item. Closing the ledger ends the crafting session.
+
+## What's new in 1.5
+- **Where every recipe comes from:** a built-in database of 1,252 recipe sources across Alchemy, Blacksmithing, Cooking, Enchanting, Engineering, First Aid, Leatherworking and Tailoring:
+  - Trainers.
+  - Vendors, with name, zone, faction and limited stock.
+  - Drops, with mob, zone and drop chance.
+  - Quests, with the quest name.
+  - Starting recipes.
+  - Together with the 483 reputation recipes, that's about 1,735 recipes. Researched Nov 21, 2026 from wow.gg and the Warcraft Wiki.
+  - Order of trust: reputation data, then trainers you've visited, then the game's own text, then this database.
+  - Recipes no public site documents yet show **Unknown** instead of a guess.
+- **Click to craft:** in Recipe Profits, left-click a recipe to craft one, or alt-click to craft as many as your bags allow.
+  - Rows show how many you can make right now.
+  - If the profession window is closed, the first click opens it.
+  - Enchants need a target item, so they stay in Blizzard's window.
+- **Footer:** session totals on the left and AH status on the right no longer overlap.
+
+## What's new in 1.4
+- **Ctrl-click to preview:** ctrl-click any wearable item in any tab to try it on your character in the game's dressing room. It uses the game's own preview key, so it follows your settings if you changed it.
+- **Sort any column:** click a header to sort high to low, again for low to high, and a third time to return to the tab's default order. An arrow shows the sorted column, and each tab remembers its own sort.
+- **Price history:**
+  - Every time you scan the auction house or search for an item there, the ledger saves that day's lowest market price. It does this for the reagents and products of your recipes and for items you've priced yourself, keeping 120 days.
+  - The new **Market** tab shows each item's current price, 7-day average and percent change, with the biggest movers first.
+  - Click an item for a price chart: 7, 30 or 90 days, with a hover readout and an average line.
+  - Item tooltips show the 7-day average and the change.
+- **Vendor reagents are priced at the vendor:**
+  - Thread, dyes, vials, flux, spices, salt, rods and stock always use the vendor price, never the auction house.
+  - The exact price is recorded when you open the vendor. Until then it's estimated at 4× the item's sell price and marked *vendor (est.)*.
+  - Anything else you see on a vendor counts as a vendor item from then on.
+- **No more duplicate recipes:** Forever's hidden "rank" entries and leftover copies of reworked recipes are merged, keeping the copy with real data. An unlearned twin of a recipe you already know is hidden.
+- **"Learn from" column in Unlearned:**
+  - Reputation recipes show the faction standing.
+  - Trainer recipes are recorded when you visit a trainer, with the trainer's name, zone, cost and skill.
+  - Vendor, drop and quest come from the game's own text.
+  - Recipes with no listed source show **Trainer?** until a trainer visit confirms it.
+
+## What's new in 1.3.1
+- **Fixed** the bright glow around the window edges. The pulse overlays now only exist while a pulse is playing.
+- **Cleaner layout:**
+  - Everything sits on one margin grid, and nothing is under the corner ornaments.
+  - Full-width tabs, with themed Options and close buttons inside the title band.
+  - A themed search box.
+  - Column headers that line up exactly with the rows.
+  - A single footer line.
+- A dash (—) now marks a price that isn't known yet, instead of "?" or "0c".
+
+## What's new in 1.3
+- **Fixed:** "ArtisanLedger has been blocked from an action only available to the Blizzard UI". The addon no longer writes to Blizzard's popup table or closes Blizzard's settings panel. It uses its own confirmation dialog instead.
+- **Options window** is now two columns and sizes itself to fit, so nothing overlaps.
+- **HD graphics:**
+  - Every race background is repainted at 2048×1024 with lighting, depth layers, glow and fine texture.
+  - New metal, wood and bone corner ornaments for each race.
+  - Bevelled window edges, glassy buttons and sliders that fill.
+  - Particles at double resolution.
+- **Calmer lighting:** no more full-window flashes. Orc drums and losses pulse softly along the window edge, and Windshaper lightning flickers in the distant clouds.
+
+## Install
+1. Unzip so that the folder sits here: `World of Warcraft\_forever_\Interface\AddOns\ArtisanLedger\`
+2. Restart the game, or log out to the character screen. New addons need a full client restart before WoW will load them.
+3. If the addon list says *out of date*, run `/run print(select(4, GetBuildInfo()))` in game and put that number on the `## Interface:` line of `ArtisanLedger.toc`. It ships with 16001.
+
+## Opening it (no slash commands needed)
+- **Minimap button:** left-click opens the ledger, right-click opens Options, drag moves it around the minimap. Its ring is your race's colour and pulses when a craft makes a profit. Hover it for session and all-time profit and your Merchant's Favor.
+- **Options button** in the ledger's title bar.
+- **Game settings:** Options → AddOns → Artisan Ledger has buttons for the ledger, the options, and bringing a hidden minimap button back.
+- **Addon compartment** (the addon list button by the minimap, if your UI has it): left-click for the ledger, right-click for options.
+
+## Options window
+- **Window style:** pick any race's look, or *Auto* to use your own race.
+- **Animations:** Full, Low or Off. A slider sets the ledger window size.
+- **Profit tracking:** turn the chat report on or off, set the auction house cut, and choose when auction prices count as old.
+- **Minimap button:** show or hide it, and lock its position.
+- **Prices and data:**
+  - Open the price editor.
+  - Run a full auction house scan (when the AH is open).
+  - Clear craft history, or forget recorded prices. Both ask you to confirm first.
+
+## Setting your own prices
+Right-click any row in the ledger, or drag an item from your bags onto the slot in **Edit my item prices**, then type gold, silver and copper. Your price beats auction and vendor prices everywhere. **Use market price** removes it.
+
+For enchants and other crafts that make no item, right-click them in the Craft Log and enter what you charge for the service.
+
+## First run
+1. **Open each of your profession windows once.** This lets the ledger read your learned and unlearned recipes and their reagents.
+2. **Visit the auction house** and click **Scan Auction House** at the bottom of the ledger, or type `/al scan`. This prices every item on the AH. Blizzard only allows one full scan every 15 minutes per account.
+3. **Visit the vendors** that sell your thread, vials and flux. Their prices are recorded automatically.
+
+## Where prices come from
+| Price | Source |
+|---|---|
+| Reagent cost | Your manual price if you set one. Otherwise the cheaper of the vendor price and the auction price. |
+| Crafted item value | Your manual price if you set one. Otherwise the better of the AH price minus the 5% cut and the vendor sell price. Bind-on-pickup items only use the vendor sell price. |
+| Auction price | A full scan records the price at the cheapest 20% of listed quantity, which ignores single lowball listings. Any item you search for in the normal AH window is also recorded. |
+
+Auction prices older than 7 days are marked with `~`.
+
+## What you see
+- **After every craft**, a chat line shows cost, value and profit or loss. The cost is locked in at the moment you craft. The value uses the real yield, so extra items from procs are counted.
+- **Craft Log tab:** every craft you've made, newest first, with session and all-time totals.
+- **Recipe Profits tab:** every recipe you know, sorted by profit per craft. Hover a row to see each reagent's cost and your own track record for that recipe.
+- **Unlearned tab:** every recipe you don't know yet, with where it comes from (trainer, vendor or drop) and what it would earn if you learned it.
+- **A small panel under the profession window** shows the profit of the selected recipe before you craft it.
+
+## Rep Recipes tab
+The ledger has a built-in list of 483 reputation recipes, so every one shows up even if the game hides recipes you can't buy yet. Each row shows the standing needed, the price and your status:
+
+- **Buy now**: you have the standing and can afford it. A yellow `(skill N)` means you can buy it now but can't learn it until skill N.
+- **N rep**: how much reputation you still need. This counts kills and turn-ins exactly. **Not met yet** means you haven't discovered the faction.
+- **N Favor** / a gold amount: how much more Merchant's Favor or gold you need.
+- **Known**: you already have it.
+
+Hover a row to see the vendor and location, how to earn the reputation, your current standing, your Merchant's Favor, and the profit per craft once learned. The filter button switches between *My professions*, *Buyable now* and *Everything*. Unlearned recipes in the Unlearned tab also show their reputation details.
+
+| Source | Recipes |
+|---|---|
+| Merchant's Favor: Azeroth Commerce Authority (A) / Durotar Supply and Logistics (H), all 7 professions plus Certifications | 316 |
+| Nightclaw Druids (Zephras Isle) | 48 |
+| Cenarion Circle, including the new Forever sets | 36 |
+| Thorium Brotherhood | 31 |
+| Timbermaw Hold, including the new Revered plans | 14 |
+| Gelkis / Magram centaurs (Carved Centaur Totems) | 12 |
+| Argent Dawn | 10 |
+| Kirin Tor (A, Azure) / Earthen Ring (H, Cloudy) | 8 + 8 |
+
+Data was collected from community sites on Nov 21, 2026. Blizzard doesn't publish an official list. Where a site didn't confirm a value, the tooltip shows `?` or "see vendor" instead of a guess. Thorium Brotherhood skill levels are the Classic values and say so.
+
+**Known gaps:**
+- Kirin Tor and Earthen Ring prices.
+- Skill levels for the centaur recipes, and which centaur recipes cost 15 vs 60 totems.
+- Skill levels for a few Cenarion recipes.
+- The Forever skill and price for *Enchant Shield - Law of Nature*.
+- The new factions (Guardians of Hyjal, Barkskin Burrow, Powderfuse, Bolder'ok Clan, Brotherhood of the Horse) have no recipe rewards reported so far.
+
+## Animations
+Each race has an entrance animation when the window opens and a looping background effect while it's open:
+
+| Race | Entrance | Background |
+|---|---|---|
+| Human | Unrolls like a scroll | Golden motes, a light glint sweeping the title |
+| Dwarf | Slams down like on an anvil | Forge embers rising, pulsing forge glow |
+| Night Elf | Fades in under moonlight | Twinkling stars, wisps, shooting stars |
+| Gnome | Rides in on a conveyor | Spinning copper gears, blinking lights, steam |
+| Orc | Stamped down with a shake | Red embers, war-drum double beats that pulse the background |
+| Undead | Materialises from fog | Drifting green and purple mist, apothecary bubbles |
+| Tauren | Rises from the earth | Falling autumn leaves, the totem faces lighting up one by one |
+| Troll | Swings down on vines | Rising spirit wisps, glowing tiki eyes, voodoo bursts |
+| Skyborne (High Order) | Floats down from the sky | Drifting clouds, golden sun pulse and motes |
+| Skyborne (Windshaper) | Blown in on a gust | Wind streaks, spinning convergence swirls, lightning flashes |
+
+Every booked craft also plays a flourish: the profit floats up with a burst of sparkles in your race's colour and a coin sound. A loss shows a red flash instead.
+
+`/al anim low` thins the effects out; `/al anim off` turns them off.
+
+## Slash commands (optional)
+Everything above can be done with the mouse. The commands are still there if you like typing:
+```
+/al                      open or close the ledger
+/al scan                 full AH scan (AH open, 15 min cooldown)
+/al price <item> 1g20s   set your own price (shift-click the item), or "clear"
+/al service 50s          value of your last enchant or other no-item craft
+/al cut 5                auction house cut in percent
+/al theme orc            try another race's style; "auto" = your race
+/al chat                 turn the per-craft chat line on or off
+/al anim full|low|off    race animations
+/al reset log            clear this character's craft history
+```
+Themes: human, dwarf, night elf, gnome, orc, undead, tauren, troll, and Skyborne. Skyborne has a gold sky style for the High Order (Alliance) and a storm style for the Windshapers (Horde).
