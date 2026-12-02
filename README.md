@@ -4,7 +4,7 @@ Tracks the recipes you haven't learned yet and books the profit or loss of every
 
 ## Installing
 
-**Easy way (Windows, updates itself):** download **`Install-Addons.bat`** from the [latest release](https://github.com/Roselaine1/ArtisanLedger/releases/latest) and double-click it. See [Automatic updates](#automatic-updates).
+**Easy way (Windows, updates itself):** download **[Install-Addons.bat](https://github.com/Roselaine1/ArtisanLedger/releases/latest/download/Install-Addons.bat)** and double-click it. See [Automatic updates](#automatic-updates).
 
 **By hand:** download `ArtisanLedger-v….zip` from the [latest release](https://github.com/Roselaine1/ArtisanLedger/releases/latest) and unzip it so the `ArtisanLedger` folder lands in `_forever_\Interface\AddOns`.
 
@@ -382,6 +382,6 @@ Themes: human, dwarf, night elf, gnome, orc, undead, tauren, troll, and Skyborne
 
 What it did last is in `%LOCALAPPDATA%\RoseAddons\update.log`.
 
-### For the developer: releasing a new version
+### For the developer: releasing
 
-Bump `## Version:` in the `.toc` and push to `main`. GitHub builds the zip and publishes the release by itself (see `.github/workflows/release.yml`), and everyone's updater installs it within the hour. Pushes that don't change the version don't release anything.
+Just push to `main`. Any push that changes the addon publishes a new release by itself and bumps the last number of `## Version:` (for example 2.3.0 to 2.3.1); change the version yourself for bigger jumps. Pushes that only touch the README, tests or tools release nothing, and `[skip release]` in a commit message holds that push back. Everyone's updater installs new releases within the hour.
