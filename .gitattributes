@@ -13,6 +13,5 @@
 /.gitattributes export-ignore
 /.gitignore export-ignore
 /dev export-ignore
-/updater export-ignore
-/Install-Addons.bat export-ignore
 /README.md export-ignore
+/CLAUDE.md export-ignore
