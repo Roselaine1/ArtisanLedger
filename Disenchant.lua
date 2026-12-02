@@ -202,7 +202,12 @@ local function toastFrame(i)
         self.ag:Play()
     end)
     t:SetScript("OnLeave", function(self) GameTooltip:Hide() self.ag:Play() end)
-    t:SetScript("OnClick", function(self) if self.dragging then return end self.ag:Stop() self:Hide() end)
+    t:SetScript("OnClick", function(self)
+        if self.dragging then return end
+        -- shift-click (without dragging): search the AH for it, or link it; the alert stays
+        if IsModifiedClick("CHATLINK") and self.itemID then ns.UI:ItemShiftClick(self.itemID) return end
+        self.ag:Stop() self:Hide()
+    end)
     toasts[i] = t
     return t
 end

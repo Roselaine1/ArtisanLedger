@@ -343,11 +343,7 @@ function UI:RowClick(e, mouse)
     end
     if IsModifiedClick("DRESSUP") then self:Preview(e) return end
     if IsModifiedClick("CHATLINK") then
-        local out = e.out or (e.e and e.e.out)
-        if out then
-            local _, link = ns.ItemInfo(out)
-            if link then ChatEdit_InsertLink(link) end
-        end
+        self:ItemShiftClick(e.out or (e.e and e.e.out))
         return
     end
     if e.kind == "loggroup" then
@@ -2139,9 +2135,29 @@ end
 ------------------------------------------------------------------------
 -- Auction house search from the shopping list
 ------------------------------------------------------------------------
+-- Shift-click on any item in the addon, the way the rest of the game does it:
+-- typing in chat -> the link goes into your message; auction house open -> search for it there;
+-- otherwise -> link it in chat. Returns true if it did something.
+function UI:ItemShiftClick(itemID)
+    if not itemID then return false end
+    local _, link = ns.ItemInfo(itemID)
+    local typing = ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow()
+    if typing and link then ChatEdit_InsertLink(link) return true end
+    if ns.Prices:IsAHOpen() then self:SearchAH(itemID) return true end
+    if link then ChatEdit_InsertLink(link) return true end
+    return false
+end
+
 function UI:SearchAH(itemID)
     local name = ns.ItemInfo(itemID)
-    if not name then return end
+    if not name then
+        -- details not loaded yet: search by the item itself, then fill the box once the name arrives
+        if ns.Prices:IsAHOpen() and C_AuctionHouse and C_AuctionHouse.SendSearchQuery and C_AuctionHouse.MakeItemKey then
+            pcall(C_AuctionHouse.SendSearchQuery, C_AuctionHouse.MakeItemKey(itemID), {}, false)
+        end
+        C_Timer.After(0.5, function() if ns.ItemInfo(itemID) and ns.Prices:IsAHOpen() then UI:SearchAH(itemID) end end)
+        return
+    end
     if not ns.Prices:IsAHOpen() then
         ns.Print("Open the auction house, then click " .. name .. " in the shopping list to search for it.")
         return

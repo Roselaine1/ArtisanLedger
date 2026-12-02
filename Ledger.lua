@@ -461,7 +461,7 @@ function L:BuildOverview()
             local e = self.e
             if not e then return end
             if m == "RightButton" then ns.Options:EditPriceFor({ out = e.id }) return end
-            if IsModifiedClick("CHATLINK") then local _, link = ns.ItemInfo(e.id) if link then ChatEdit_InsertLink(link) end end
+            if IsModifiedClick("CHATLINK") then ns.UI:ItemShiftClick(e.id) return end
         end)
         o.shopRows[i] = r
     end
@@ -621,7 +621,7 @@ function L:BuildLevel()
             local e = self.e
             if not e then return end
             if m == "RightButton" then ns.Options:EditPriceFor({ out = e.id }) return end
-            if IsModifiedClick("CHATLINK") then local _, link = ns.ItemInfo(e.id) if link then ChatEdit_InsertLink(link) end return end
+            if IsModifiedClick("CHATLINK") then ns.UI:ItemShiftClick(e.id) return end
             if e.buy > 0 then ns.Shopping:AddItem(e.id, e.buy) ns.Print("Added " .. e.buy .. " " .. (ns.ItemInfo(e.id) or "") .. " to your shopping list.") L:Refresh() end
         end)
         v.rows[i] = r
@@ -772,7 +772,9 @@ function L:BuildDetail()
         r:SetScript("OnEnter", function(self) if self.e then L:ShopTooltip(self, self.e) end end)
         r:SetScript("OnClick", function(self, m)
             local e = self.e
-            if e and m == "RightButton" then ns.Options:EditPriceFor({ out = e.id }) end
+            if not e then return end
+            if m == "RightButton" then ns.Options:EditPriceFor({ out = e.id }) return end
+            if IsModifiedClick("CHATLINK") then ns.UI:ItemShiftClick(e.id) end
         end)
         d.mats[i] = r
     end
@@ -948,14 +950,11 @@ end
 ------------------------------------------------------------------------
 function L:Click(e, mouse)
     if not e or e.train then return end
+    if e.step and IsModifiedClick("CHATLINK") then ns.UI:ItemShiftClick(e.rec and e.rec.out) return end
     if e.step and not e.id then return end
     if mouse == "RightButton" then ns.Options:EditPriceFor({ out = e.rec.out, id = e.id, rec = e.rec, kind = "recipe" }) return end
     if IsModifiedClick("DRESSUP") then ns.UI:Preview({ out = e.rec.out }) return end
-    if IsModifiedClick("CHATLINK") then
-        local _, link = ns.ItemInfo(e.rec.out or 0)
-        if link then ChatEdit_InsertLink(link) end
-        return
-    end
+    if IsModifiedClick("CHATLINK") then ns.UI:ItemShiftClick(e.rec and e.rec.out) return end
     state.selected = { id = e.id, learn = e.learn }
     state.qty = 1
     self:Refresh()

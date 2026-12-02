@@ -33,6 +33,11 @@ local function line(h, twoLine)
     r.x = text(r, 11, "RIGHT") r.x:SetPoint("RIGHT", -8, twoLine and 6 or 0) r.x:SetWidth(34)
     if twoLine then r.sub = text(r, 10) r.sub:SetPoint("LEFT", 8, -8) r.sub:SetPoint("RIGHT", -8, -8) end
     r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- shift-click: search the AH for the row's item (or link it); a plain click does the row's own thing
+    r:SetScript("OnClick", function(self, mouse)
+        if IsModifiedClick("CHATLINK") and self.item then ns.UI:ItemShiftClick(self.item) return end
+        if self.onClick then self:onClick(mouse) end
+    end)
     return r
 end
 
@@ -88,7 +93,7 @@ function S:Build()
     p.best = {}
     for i = 1, 5 do
         local r = line(20) place(r, 20)
-        r:SetScript("OnClick", function(self) if self.id then S:SetRecipe(self.id, true) end end)
+        r.onClick = function(self) if self.id then S:SetRecipe(self.id, true) end end
         r:SetScript("OnEnter", function(self)
             if not self.id then return end
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -190,13 +195,13 @@ function S:Refresh()
             local part = rec.r and rec.r[i]
             if part then
                 local have = ns.Bank:Have(part.id)
-                r.id = part.id
+                r.id = part.id r.item = part.id
                 r.l:SetText((ns.ItemInfo(part.id) or ("Item " .. part.id)) .. " |cffaaaaaax" .. part.q .. "|r")
                 r.r:SetText((have >= part.q and ns.GoodHex() or "|cffff9933") .. "have " .. have .. "|r")
                 local info = ns.Materials:Info(part.id)
                 r.x:SetText(have >= part.q and "" or ("|cff9a9a9a" .. (info.label == "Unknown" and "" or info.label:sub(1, 6)) .. "|r"))
                 r:Show()
-            else r.id = nil r:Hide() end
+            else r.id = nil r.item = nil r:Hide() end
         end
         local open = ns.Recipes.currentProfession == rec.prof
         local n = open and ns.UI.Craftable(id) or 0
@@ -226,6 +231,7 @@ function S:Refresh()
     for i, r in ipairs(p.best) do
         local e = best[i]
         r.id = e and e.id
+        r.item = e and e.rec.out
         if e then
             r.l:SetText(e.rec.n) r.r:SetText(ns.Profit(e.est.profit, true))
             r.x:SetText(e.can > 0 and ns.Good("x" .. e.can) or "|cff6f6f6f-|r")
@@ -235,6 +241,7 @@ function S:Refresh()
     p.hBest.right:SetText(#best == 0 and "|cff9a9a9ascan the AH first|r" or "profit   make")
     for i, r in ipairs(p.learn) do
         local e = learn[i]
+        r.item = e and e.rec.out
         if e then
             r.l:SetText(e.rec.n) r.r:SetText(ns.Profit(e.est.profit, true)) r.x:SetText("")
             local short, where = L.SourceShort(e.rec)
@@ -248,6 +255,7 @@ function S:Refresh()
     p.hShop.right:SetText(#list == 0 and "" or (toBuy > 0 and (toBuy .. " to buy, " .. money(total)) or ns.Good("all here")))
     for i, r in ipairs(p.shop) do
         local e = list[i]
+        r.item = e and e.id
         if e then
             r.l:SetText(e.name)
             r.r:SetText((e.buy == 0 and ns.GoodHex() or "|cffff9933") .. e.have .. "/" .. e.need .. "|r")

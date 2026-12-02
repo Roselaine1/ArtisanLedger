@@ -12,6 +12,10 @@ Your settings and character data live in `WTF\...\SavedVariables`, not in this f
 
 Without GitHub Desktop: download `ArtisanLedger-v….zip` from the [latest release](https://github.com/Roselaine1/ArtisanLedger/releases/latest) and unzip it so the `ArtisanLedger` folder lands in `_forever_\Interface\AddOns`.
 
+## What's new in 2.4.2: shift-click any item
+
+- **Shift-click any item in the addon** (recipes, materials, the shopping list, the leveling route, the side panel, the classic window, the AH shopper, loot alerts) and, with the auction house open, its name goes into the AH search bar and the search runs. If you're typing in chat, the link goes into your message instead; otherwise it's linked in chat, like the rest of the game.
+
 ## What's new in 2.4.1: no more white buttons
 
 - **Buttons, text boxes and boxes start out themed.** They used to stay plain white until you hovered them (or the classic window restyled them). Now they're styled the moment they're made and again whenever the theme changes.

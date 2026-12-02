@@ -1342,6 +1342,89 @@ do
     ns.cdb.levelTarget = nil
 end
 
+-- ===== 2.4.2: shift-click any item -> AH search (or chat link)
+do
+    local searched, started, linked, typing
+    AuctionHouseFrame = newWidget("Frame")
+    AuctionHouseFrame.SearchBar = { SearchBox = { SetText = function(_, t) searched = t end }, StartSearch = function() started = true end }
+    ChatEdit_InsertLink = function(l) linked = l return true end
+    ChatEdit_GetActiveWindow = function() return typing end
+    local function reset() searched, started, linked = nil, nil, nil end
+    local id = 2589
+    local name = ns.ItemInfo(id)
+    assert(name, "test item has a name")
+
+    -- AH closed: link it in chat
+    fire("AUCTION_HOUSE_CLOSED")
+    reset() ns.UI:ItemShiftClick(id)
+    assert(linked and linked:find("item:" .. id), "AH closed: links the item") eq(searched, nil, "no search")
+    -- AH open: fills the search bar and searches
+    fire("AUCTION_HOUSE_SHOW")
+    reset() ns.UI:ItemShiftClick(id)
+    eq(searched, name, "AH open: item name in the search bar") eq(started, true, "and it searches") eq(linked, nil, "not linked")
+    -- typing in chat wins, like everywhere else in the game
+    typing = {}
+    reset() ns.UI:ItemShiftClick(id)
+    assert(linked, "typing: link goes into the message") eq(searched, nil, "typing: no search")
+    typing = nil
+
+    -- every kind of item row routes through it
+    _G.__mod = "CHATLINK"
+    local L = ns.Ledger
+    local main = _G.ArtisanLedgerMain
+    -- recipe rows: the crafted item
+    local rid = 8101
+    ns.db.recipes[rid] = ns.db.recipes[rid] or { n = "Bolt of Linen Cloth", prof = 197, out = 2996, r = { { id = 2589, q = 2 } } }
+    reset() L:Click({ id = rid, rec = ns.db.recipes[rid] }, "LeftButton")
+    eq(searched, ns.ItemInfo(2996), "recipe row searches its crafted item")
+    -- level-route step
+    reset() L:Click({ step = true, st = {}, id = rid, rec = ns.db.recipes[rid] }, "LeftButton")
+    eq(searched, ns.ItemInfo(2996), "route step searches its crafted item")
+    -- shopping and level material rows
+    local shopRow = main.over.shopRows[1]
+    shopRow.e = { id = id, buy = 1 }
+    reset() shopRow:GetScript("OnClick")(shopRow, "LeftButton")
+    eq(searched, name, "shopping row searches")
+    local lvRow = main.lvl.rows[1]
+    lvRow.e = { id = id, buy = 3 }
+    local before = ns.char.shopping and ns.char.shopping.items and ns.char.shopping.items[id]
+    reset() lvRow:GetScript("OnClick")(lvRow, "LeftButton")
+    eq(searched, name, "level material row searches")
+    eq(ns.char.shopping.items[id], before, "shift-click doesn't also add it to the list")
+    -- detail material row
+    local dRow = main.detail.mats[1]
+    dRow.e = { id = id }
+    reset() dRow:GetScript("OnClick")(dRow, "LeftButton")
+    eq(searched, name, "recipe material row searches")
+    -- side panel rows
+    ns.Side:Build()
+    local side = _G.ArtisanLedgerSide
+    local sideClicked
+    local sr = side.best and side.best[1]
+    if not sr then
+        for _, k in ipairs({ "mats", "shop" }) do if side[k] then sr = side[k][1] break end end
+    end
+    sr.item = id
+    reset() sr:GetScript("OnClick")(sr, "LeftButton")
+    eq(searched, name, "side panel row searches")
+    -- classic window row
+    reset() ns.UI:RowClick({ kind = "mat", id = id, out = id }, "LeftButton")
+    eq(searched, name, "classic window row searches")
+    -- loot alert: searches and stays up
+    ns.db.settings.lootAlerts = true
+    ns.Disenchant:Toast(id, 1)
+    local toast
+    for _, c in ipairs(UIParent._children) do if c._kind == "Button" and c._shown and rawget(c, "itemID") == id then toast = c end end
+    assert(toast, "loot alert shown") do
+        reset() toast:GetScript("OnClick")(toast)
+        eq(searched, name, "loot alert searches") eq(toast._shown, true, "and stays up")
+        toast:Hide()
+    end
+    _G.__mod = nil
+    fire("AUCTION_HOUSE_CLOSED")
+    AuctionHouseFrame = nil
+end
+
 -- ===== 2.2: auction scans shared with StealthCombatUI
 do
     fire("AUCTION_HOUSE_CLOSED")

@@ -384,7 +384,11 @@ function Shop:BuildPanel()
         r.name = UI.Text(r, 12) r.name:SetPoint("LEFT", r.icon, "RIGHT", 6, 0) r.name:SetPoint("RIGHT", -150, 0)
         r.count = UI.Text(r, 11, "RIGHT") r.count:SetPoint("RIGHT", -78, 0) r.count:SetWidth(70)
         r.cost = UI.Text(r, 11, "RIGHT") r.cost:SetPoint("RIGHT", -4, 0) r.cost:SetWidth(74)
-        r:SetScript("OnClick", function(self) if self.id then Shop:Select(self.id) end end)
+        r:SetScript("OnClick", function(self)
+            if not self.id then return end
+            if IsModifiedClick("CHATLINK") then ns.UI:ItemShiftClick(self.id) return end
+            Shop:Select(self.id)
+        end)
         r:SetScript("OnEnter", function(self)
             if not self.e then return end
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
