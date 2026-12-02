@@ -310,13 +310,6 @@ function O:Build()
     hint(pg, "Open beside it: the ledger panel docks next to Blizzard's crafting window. Craft buttons in the ledger select the recipe there; you press Create.", x, y)
     y = y - 30 - GAP
 
-    header(pg, "Safety", x, y) y = y - 34
-    slider(pg, "Ask before crafting batches whose materials cost more than", x, y, 0, 100, 1,
-        function() return math.floor((S().confirmCraft or 0) / 10000) end,
-        function(v) S().confirmCraft = v * 10000 end,
-        function(v) return v == 0 and "never ask" or (v .. " gold") end)
-    y = y - 44 - GAP
-
     header(pg, "Profit and leveling", x, y) y = y - 30
     checkbox(pg, "Show profit or loss in chat after every craft", x, y,
         function() return S().chatReport end, function(v) S().chatReport = v end)
