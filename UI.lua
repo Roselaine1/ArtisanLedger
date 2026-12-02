@@ -105,8 +105,8 @@ local function text(parent, size, justify)
     return fs
 end
 
-local function button(parent, label, w, h)
-    local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
+local function button(parent, label, w, h, template)
+    local b = CreateFrame("Button", nil, parent, template or "BackdropTemplate")
     b:SetSize(w, h or 22)
     b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
     b.sheen = b:CreateTexture(nil, "ARTWORK")
@@ -125,6 +125,42 @@ local function button(parent, label, w, h)
     -- set after creation (b.kind = "ghost") is always applied
     UI:StyleButton(b)
     b:HookScript("OnShow", function(self) UI:StyleButton(self) end)
+    return b
+end
+
+-- A button that opens a profession, by casting its spell. Addons can't open a profession any
+-- other way, so this is a secure button (like an action bar slot). It lives in the ledger's own
+-- window, never on top of Blizzard's, and only changes outside combat.
+local PROFESSION_SPELL = { Mining = "Smelting" }
+function UI.OpenProfessionButton(parent, w, h)
+    local b = button(parent, "Open", w, h, "SecureActionButtonTemplate,BackdropTemplate")
+    b:RegisterForClicks("AnyUp", "AnyDown")
+    b:SetAttribute("type", "spell")
+    b.openProfession = true
+    -- point it at a profession (by name); returns false in combat, when it can't be changed
+    function b:SetProfession(name)
+        if InCombatLockdown and InCombatLockdown() then return false end
+        if name and name ~= self.prof then
+            self.prof = name
+            self:SetAttribute("spell", PROFESSION_SPELL[name] or name)
+        end
+        self.label:SetText("Open " .. (name or "profession"))
+        return true
+    end
+    -- show or hide, but never in combat (secure frames are locked then)
+    function b:SetVisible(show)
+        if InCombatLockdown and InCombatLockdown() then return false end
+        self:SetShown(show and true or false)
+        return true
+    end
+    b:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("Open " .. (self.prof or "the profession"), 1, 1, 1)
+        GameTooltip:AddLine("The game only crafts while the profession is open. Click once, then craft from here.", 0.8, 0.8, 0.8, true)
+        GameTooltip:Show()
+    end)
+    b:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    b:Hide()
     return b
 end
 

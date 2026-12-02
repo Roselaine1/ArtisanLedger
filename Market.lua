@@ -16,6 +16,11 @@ function M:OnInit()
     db.sales = db.sales or {}         -- [itemID] = { n = units, net = copper, t = last sale }
     db.salesSeen = db.salesSeen or {} -- [invoice key] = time
     db.priceMoves = db.priceMoves or { t = 0, list = {} }
+    -- 2.7.1: sales speeds from before the fix were inflated; start them over
+    if not db.supplyV2 then
+        for _, sp in pairs(db.supply) do sp.rate, sp.rn = nil, nil end
+        db.supplyV2 = true
+    end
 end
 
 local function norm(s) return (s or ""):lower():gsub("[^%w]", "") end
@@ -32,7 +37,8 @@ local function recordSupply(itemID, qty, auctions, now)
     local dt = now - (s.t or now)
     -- listings that disappeared between two scans were mostly bought (some expire)
     if dt >= 3600 and dt <= 4 * DAY then
-        local sample = math.max(0, (s.q or 0) - qty) / (dt / DAY)
+        -- never scale a short gap up to a whole day: an hour's drop would look like a day's x24
+        local sample = math.max(0, (s.q or 0) - qty) / math.max(1, dt / DAY)
         s.rate = s.rate and (s.rate * 0.7 + sample * 0.3) or sample
         s.rn = (s.rn or 0) + 1
     end

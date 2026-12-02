@@ -1460,6 +1460,11 @@ do
     local s = M:Supply(15564)
     assert(s.perDay and s.perDay > 2 and s.perDay < 11, "sales per day from the drop")
     eq(s.level, "selling", "a few days of stock is selling")
+    -- two scans an hour apart: what disappeared, not that times 24
+    ns.db.recipes[8204] = { n = "Test Kit", prof = 165, out = 15565, r = { { id = 8170, q = 1 } } } ns.Prices:MarkTrackedDirty()
+    ns.db.supply[15565] = { q = 300, a = 30, t = now - 3600, usual = 300 }
+    M:OnScan({ [15565] = { { 500, 200 } } }, {}, {})
+    eq(math.floor(M:Supply(15565).perDay + 0.5), 100, "an hour's drop isn't scaled up to a day")
     -- a flooded market sinks in Best to craft
     ns.db.supply[15091] = { q = 200, a = 50, t = now, rate = 2, rn = 3, usual = 50 }
     eq(M:Supply(15091).level, "flooded", "100 days of stock is flooded")
@@ -1601,6 +1606,42 @@ do
     ns.db.characters["Forever|Rose Elaine"] = nil
     C_Item.GetItemCount = oldCount
     MailFrame, SendMailFrame = nil, nil
+end
+
+-- ===== 2.7.1: open the profession from the ledger (secure button), keep your place
+do
+    local L, main = ns.Ledger, _G.ArtisanLedgerMain
+    local d = main.detail
+    local attrs = {}
+    d.openProf.SetAttribute = function(_, k, v) attrs[k] = v end
+    d.openProf.prof = nil
+    ns.db.recipes[8401] = { n = "Cured Rugged Hide", prof = 165, out = 15407, r = { { id = 8171, q = 1 } } }
+    local savedLW = ns.char.professions[165]
+    ns.char.professions[165] = { name = "Leatherworking", skill = 300, max = 300, known = { [8401] = true }, unknown = {} }
+    ns.Recipes.currentProfession = nil
+    L.state.filter = "profit" L.state.prof = nil
+    L:Click({ id = 8401, rec = ns.db.recipes[8401], est = ns.Recipes:Estimate(8401) }, "LeftButton")
+    L:Refresh()
+    eq(d.openProf._shown, true, "profession closed: Open button shown")
+    eq(attrs.spell, "Leatherworking", "it casts the profession") eq(d.openProf.label:GetText(), "Open Leatherworking", "and says so")
+    eq(d.craft1._shown, false, "craft buttons step aside")
+    -- in combat the secure button is left alone
+    InCombatLockdown = function() return true end
+    ns.Recipes.currentProfession = 165 L:Refresh()
+    eq(d.openProf._shown, true, "no secure changes in combat")
+    InCombatLockdown = function() return false end
+    -- profession open: craft buttons back, same recipe still selected
+    L:Refresh()
+    eq(d.openProf._shown, false, "profession open: Open button gone") eq(d.craft1._shown, true, "Craft 1 back")
+    ns.Recipes.currentProfession = nil
+    -- the profession opening (replace mode) keeps your recipe and filter when the ledger was open
+    L.state.filter = "profit"
+    L:OpenCrafting(165)
+    eq(L.state.selected and L.state.selected.id, 8401, "selected recipe kept")
+    eq(L.state.filter, "profit", "filter kept when the ledger was already open")
+    L:CloseCrafting()
+    ns.char.professions[165] = savedLW
+    L.state.selected = nil L.state.prof = nil L.state.filter = "profit"
 end
 
 -- ===== 2.2: auction scans shared with StealthCombatUI

@@ -652,6 +652,7 @@ function L:BuildLevel()
     v.next:SetHeight(34)
     v.next.t = text(v.next, 13) v.next.t:SetPoint("LEFT", 10, 0) v.next.t:SetPoint("RIGHT", -170, 0) v.next.t:SetWordWrap(false)
     v.next.go = button(v.next, "Craft", 160, 28) v.next.go:SetPoint("RIGHT", 0, 0)
+    v.next.open = ns.UI.OpenProfessionButton(v.next, 160, 28) v.next.open:SetPoint("RIGHT", 0, 0)
     v.next.go:SetScript("OnClick", function(self)
         local st = self.step
         if not (st and st.id) or self.disabled then return end
@@ -794,6 +795,7 @@ function L:FillNextStep(g)
     nx:Show()
     local go = nx.go
     go.step, go.count = st, nil
+    nx.open:SetVisible(false)
     if firstTrain then
         nx.t:SetText(K("Next:") .. " train " .. firstTrain.rank .. " |cff9a9a9aat your trainer (level " .. (firstTrain.level or "?") .. "+)|r")
         go:Hide()
@@ -808,7 +810,13 @@ function L:FillNextStep(g)
         local open = st.rec and ns.Recipes.currentProfession == st.rec.prof
         local can = (open and st.id and ns.UI.Craftable(st.id)) or 0
         go.count = math.min(st.crafts, can)
-        if not open then go.label:SetText("Open the profession") go.disabled = true
+        if not open then
+            go.label:SetText("Open the profession") go.disabled = true
+            local p = st.rec and ns.char.professions[st.rec.prof]
+            if p and p.name and not ns.viewChar then
+                nx.open:SetProfession(p.name)
+                if nx.open:SetVisible(true) then go:Hide() end
+            end
         elseif can == 0 then go.label:SetText("Need materials") go.disabled = true
         else go.label:SetText("Craft " .. go.count) go.disabled = nil end
     end
@@ -888,6 +896,9 @@ function L:BuildDetail()
     d.craft1:SetScript("OnClick", function() L:Craft(1) end)
     d.craftAll = button(d, "Craft all", 130, 30)
     d.craftAll:SetScript("OnClick", function() L:Craft(true) end)
+    -- while the profession is closed, this takes the craft buttons' place
+    d.openProf = ns.UI.OpenProfessionButton(d, 246, 30)
+    d.openProf:SetPoint("TOPLEFT", d.craft1, "TOPLEFT", 0, 0)
     d.addList = button(d, "Add to shopping list", 170, 30) d.addList.kind = "ghost"
     d.addList:SetScript("OnClick", function() L:AddSelected() end)
     d.minus = button(d, "-", 26, 30) d.plus = button(d, "+", 26, 30) d.minus.kind = "ghost" d.plus.kind = "ghost"
@@ -1023,8 +1034,13 @@ function L:FillDetail()
     local open = ns.Recipes.currentProfession == rec.prof
     local nNow = open and ns.UI.Craftable(sel.id) or 0
     local enchant = not rec.out
-    d.craft1:SetShown(not learn)
-    d.craftAll:SetShown(not learn and not enchant)
+    -- profession closed: one click opens it (then these become the craft buttons)
+    local showOpen = not learn and not open and not ns.viewChar and p and p.name and true or false
+    if showOpen then d.openProf:SetProfession(p.name) end
+    if d.openProf:SetVisible(showOpen) then
+        d.craft1:SetShown(not learn and not showOpen)
+        d.craftAll:SetShown(not learn and not enchant and not showOpen)
+    end
     d.craft1.label:SetText(enchant and "Enchant" or "Craft 1")
     d.craft1.disabled = not (open and nNow > 0) or nil
     d.craftAll.disabled = not (open and nNow > 1) or nil
@@ -1035,7 +1051,7 @@ function L:FillDetail()
     local onList = ns.Shopping:RecipeCrafts(sel.id)
     d.onList:SetText(onList and ("|cffffd100On your shopping list: x" .. onList .. "|r") or "")
     if learn then d.status:SetText("")
-    elseif not open then d.status:SetText("|cff9a9a9aOpen " .. (p and p.name or "the profession") .. " to craft from here|r")
+    elseif not open then d.status:SetText("")
     elseif nNow == 0 then d.status:SetText("|cffff9933Missing materials in your bags|r")
     else d.status:SetText("") end
     return true
@@ -1449,13 +1465,19 @@ end
 function L:OpenCrafting(profID)
     self:Build()
     self.crafting = true
+    local wasOpen = f:IsShown()
+    -- keep the recipe you were looking at if it belongs to this profession
+    local selRec = state.selected and (state.selected.rec or ns.db.recipes[state.selected.id])
     if profID and ns.char.professions[profID] then
-        if state.prof ~= profID then state.selected = nil end
+        if state.prof ~= profID and not (selRec and selRec.prof == profID) then state.selected = nil end
         state.prof = profID
         state.profChosen = true
     end
-    state.filter = "known"
-    state.offset = 0
+    -- opened from the ledger: stay on your filter; opened from the spellbook: every recipe
+    if not wasOpen then
+        state.filter = "known"
+        state.offset = 0
+    end
     f.blizz:Show()
     f:Show()
     self:Refresh()

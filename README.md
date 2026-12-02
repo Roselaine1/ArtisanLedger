@@ -12,6 +12,11 @@ Your settings and character data live in `WTF\...\SavedVariables`, not in this f
 
 Without GitHub Desktop: download `ArtisanLedger-v….zip` from the [latest release](https://github.com/Roselaine1/ArtisanLedger/releases/latest) and unzip it so the `ArtisanLedger` folder lands in `_forever_\Interface\AddOns`.
 
+## What's new in 2.7.1: craft without opening the profession first
+
+- **Open the profession from the ledger.** When a recipe's profession isn't open, **Open Leatherworking** (or whichever) takes the place of the craft buttons. One click opens it, the ledger becomes your crafting window, and you stay on the same recipe and filter, so the next click crafts. Same in Level up's next step. It's a secure button (the only way the game lets an addon open a profession) inside the ledger, never on Blizzard's window, and it doesn't change during combat.
+- **Sales speed fixed.** Two scans an hour apart were scaled up to a whole day (an hour's drop looked like a day's x24). Old estimates are cleared and rebuilt from your next scans.
+
 ## What's new in 2.7: calmer look
 
 - **Three kinds of buttons, so the eye goes to the right place:** professions and filters are tabs (just the name, underlined when picked); secondary buttons (More, Options, Farm, Clear, Add to shopping list, targets) are light outlines; only the ones that do something (Craft 1, Craft all, Craft next, the next-step Craft) are filled.
