@@ -1682,6 +1682,30 @@ do
     L.state.selected = nil
 end
 
+-- ===== 2.9: Forever data refresh (Guardians of Hyjal, Barkskin Burrow, new materials)
+do
+    local R = ns.Rep
+    local e = R:Lookup("Pattern: Grimstitch Pants")
+    assert(e, "Grimstitch Pants pattern known")
+    eq(e.fac, "guardians", "sold for Guardians of Hyjal") eq(e.st, 5, "legs at Friendly") eq(e.prof, "LW", "leatherworking")
+    assert(e.costText:find("8 Malleable Essence"), "costs 8 essence")
+    local g = R:Lookup("Pattern: Grimstitch Gloves")
+    eq(g.st, 6, "other slots need more reputation") assert(g.costText:find("6 Malleable"), "and cost 6")
+    eq(R:Lookup("Plans: Justice Legplates").prof, "BS", "plate is blacksmithing")
+    local lotus = R:Lookup("Formula: Enchant Gloves - Lotus Claw")
+    eq(lotus.fac, "barkskin", "Lotus Claw from Barkskin Burrow") eq(lotus.st, 6, "at Honored")
+    eq(R:Lookup("Recipe: Alchemist's Stone").st, 8, "Alchemist's Stone at Exalted")
+    local n = 0
+    for _, en in ipairs(R.entries) do if en.fac == "guardians" then n = n + 1 end end
+    eq(n, 72, "all 72 Artisan's Tier patterns")
+    assert(ns.RepData.factions.guardians and ns.RepData.factions.barkskin, "both factions described")
+    -- materials
+    local function how(name) return ns.Materials:Info(nil, name).how end
+    eq(how("Fel Leather"), "SKIN", "Fel Leather: skinning") eq(how("Marefoil"), "HERB", "Marefoil: herbalism")
+    eq(how("Torbernite"), "MINE", "Torbernite: mining") eq(how("Malleable Essence of Nature"), "DE", "essence: disenchanting")
+    eq(how("Black Dye"), "VENDOR", "Black Dye: vendor") eq(ns.Prices:IsVendorItem(2325) and true, true, "Black Dye is a vendor reagent")
+end
+
 -- ===== 2.2: auction scans shared with StealthCombatUI
 do
     fire("AUCTION_HOUSE_CLOSED")

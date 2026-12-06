@@ -65,6 +65,7 @@ local VENDOR_REAGENTS = {
     [2320] = true, [2321] = true, [4291] = true, [8343] = true, [14341] = true,
     -- dyes
     [2604] = true, [2605] = true, [6260] = true, [6261] = true, [4340] = true, [4341] = true, [4342] = true, [10290] = true,
+    [2325] = true, [2324] = true, -- Black Dye, Bleach
     -- vials
     [3371] = true, [3372] = true, [8925] = true, [18256] = true,
     -- flux, coal, salt

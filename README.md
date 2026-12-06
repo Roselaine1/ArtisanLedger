@@ -12,6 +12,13 @@ Your settings and character data live in `WTF\...\SavedVariables`, not in this f
 
 Without GitHub Desktop: download `ArtisanLedger-v….zip` from the [latest release](https://github.com/Roselaine1/ArtisanLedger/releases/latest) and unzip it so the `ArtisanLedger` folder lands in `_forever_\Interface\AddOns`.
 
+## What's new in 2.9: Forever data refresh (December 6)
+
+- **Guardians of Hyjal: all 72 Artisan's Tier patterns** (Leatherworking, Tailoring, Blacksmithing) from Aisarra Nightmeadow in Mount Hyjal. They were listed as plain vendor patterns; they actually need Guardians of Hyjal reputation and cost Malleable Essence of Nature: 8 for the legs pattern (Friendly plus the quest "Friendly Advice"), 6 for the other slots (more reputation, then choose that slot's specialization). The essence comes from disenchanting Hyjal Summit and Barrow Deeps loot, so these open with the raids on December 9.
+- **Barkskin Burrow** (new faction): Dala Fairmaw (21.0, 78.6, Mount Hyjal) sells Sweetpaw Jam (Friendly), Enchant Gloves - Lotus Claw and the Mooncloth Reagent Bag (Honored), and Alchemist's Stone (Exalted), for Deadwood Tribal Beads.
+- **Kirin Tor and Earthen Ring:** how to gain reputation now includes the Unstable Magic motes.
+- **Materials:** Forever's new ones (Marefoil, Demonsage, Death Lotus, Rosecap, Stranglevine, Torbernite, Fel Crystal, Fel Leather, Fel Hide, the Pristine leathers, Malleable Essence of Nature, Legionite Bar, Sulfuric Acid) and common ones that were missing (Deviate, Red Whelp, Worn Dragon and Heavy Scorpid scales, Incendicite, Lesser Bloodstone and Indurium ore, Swiftthistle, Wildvine, cured hides, bolts of cloth, all vendor dyes). Black Dye and Bleach are now known vendor goods.
+
 ## What's new in 2.8.1: what a recipe needs nearby
 
 - **Next to the craft button, the recipe page shows what the recipe needs besides materials:** something to stand near (an anvil, a forge, a tanning rack), a tool to carry, or a place to be. Green when you have it, red "(not here)" when you don't, and it updates every second as you walk up to it. With the profession closed it shows what it needed last time, in grey.
