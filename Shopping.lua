@@ -204,12 +204,28 @@ function Shop:NextToBuy(after)
     for _, e in ipairs((self:Needs())) do
         if e.buy > 0 and not skipped[e.id] and e.id ~= after then todo[#todo + 1] = e end
     end
-    return todo[1]
+    if todo[1] then return todo[1] end
+    -- then the deals from the last scan
+    for _, d in ipairs(ns.Deals and ns.Deals.list or {}) do
+        if not skipped[d.id] and d.id ~= after then return ns.Deals:Entry(d.id) end
+    end
 end
 
 function Shop:Entry(itemID)
+    for _, e in ipairs((self:Needs())) do if e.id == itemID and e.buy > 0 then return e end end
+    local deal = ns.Deals and ns.Deals:Entry(itemID)
+    if deal then return deal end
     for _, e in ipairs((self:Needs())) do if e.id == itemID then return e end end
 end
+
+-- A deal only buys what's listed at or under its limit
+local function dealRows(rows, maxUnit)
+    if not maxUnit then return rows end
+    local out = {}
+    for _, r in ipairs(rows) do if r.unit <= maxUnit then out[#out + 1] = r end end
+    return out
+end
+local function available(rows) local n = 0 for _, r in ipairs(rows) do n = n + r.qty end return n end
 
 -- Search the AH for an item (waits politely if the AH is throttling)
 function Shop:Search(itemID)
@@ -294,6 +310,11 @@ function Shop:Buy()
     if cur.result.kind == "item" then
         local b = cur.result.best
         if not b then return end
+        if e.maxUnit and b.unit > e.maxUnit then
+            ns.Print("That deal is gone: the cheapest one is now " .. ns.Money(b.unit, true) .. ".")
+            ns.Deals:Drop(cur.id) return Shop:Skip()
+        end
+        cur.lastQty = b.qty
         if GetMoney and GetMoney() < b.buyout then ns.Print("Not enough gold for that auction.") return end
         cur.state = "buying"
         local ok = pcall(C_AuctionHouse.PlaceBid, b.auctionID, b.buyout)
@@ -301,9 +322,12 @@ function Shop:Buy()
         self:UpdatePanel()
         return
     end
-    local qty = math.min(e.buy, cur.result.available)
-    if qty < 1 then return end
-    cur.state, cur.buyQty = "quoting", qty
+    local qty = math.min(e.buy, available(dealRows(cur.result.rows, e.maxUnit)))
+    if qty < 1 then
+        if e.maxUnit then ns.Print("That deal is gone: someone bought them first.") ns.Deals:Drop(cur.id) return Shop:Skip() end
+        return
+    end
+    cur.state, cur.buyQty, cur.lastQty = "quoting", qty, qty
     local ok = pcall(C_AuctionHouse.StartCommoditiesPurchase, cur.id, qty)
     if not ok then cur.state = "error" end
     self:UpdatePanel()
@@ -328,6 +352,7 @@ end
 
 -- After buying, wait for the bags, then search again (still short) or move on (done)
 local function afterPurchase(ok)
+    if ok and cur.id and ns.Deals and ns.Deals:Get(cur.id) then ns.Deals:Bought(cur.id, cur.lastQty) end
     cur.state = ok and "bought" or "ready"
     Shop:UpdatePanel()
     C_Timer.After(1, function()
@@ -350,6 +375,15 @@ ns.On("COMMODITY_PRICE_UPDATED", function(unitPrice, totalPrice)
     if cur.state ~= "quoting" then return end
     cur.quote = { unit = unitPrice, total = totalPrice }
     cur.state = "quoted"
+    -- a deal never pays more than its limit
+    local e = cur.id and Shop:Entry(cur.id)
+    if e and e.maxUnit and unitPrice and unitPrice > e.maxUnit then
+        Shop:CancelQuote()
+        ns.Print("Skipped: the price went up to " .. ns.Money(unitPrice, true) .. " each, over this deal's " .. ns.Money(e.maxUnit, true) .. ".")
+        ns.Deals:Drop(cur.id)
+        Shop:Skip()
+        return
+    end
     Shop:UpdatePanel()
 end)
 ns.On("COMMODITY_PRICE_UNAVAILABLE", function()
@@ -374,6 +408,24 @@ ns.On("AUCTION_HOUSE_CLOSED", function()
     if panel then panel:Hide() end
 end)
 function Shop:IsAHOpen() return ahOpen end
+
+-- One key for everything (Key Bindings > AddOns > Artisan Ledger): search the next item or deal,
+-- buy it, confirm the price. Each press is yours; the game requires a press for every purchase.
+BINDING_HEADER_ARTISANLEDGER = "Artisan Ledger"
+BINDING_NAME_ARTISANLEDGER_BUYNEXT = "Buy next (shopping list and deals)"
+function ArtisanLedger_BuyNext()
+    if not ahOpen then return end
+    Shop:ShowPanel()
+    local st = cur.state
+    if st == "quoted" then Shop:Confirm()
+    elseif st == "ready" and cur.id and Shop:Entry(cur.id) then Shop:Buy()
+    elseif st == "searching" or st == "quoting" or st == "buying" then return
+    else
+        local nxt = Shop:NextToBuy(st == "none" and cur.id or nil)
+        if nxt then cur.usual = nil Shop:Search(nxt.id) end
+    end
+    Shop:UpdatePanel()
+end
 
 -- When the bags change at the AH, move on if this item is done
 Shop:OnChange(function()
@@ -503,7 +555,9 @@ function Shop:UpdatePanel()
     local p = panel
     if not (p and p:IsShown()) then return end
     local list, total, toBuy = self:Needs()
-    p.sum:SetText(toBuy > 0 and (toBuy .. " to buy, about " .. M(total)) or ns.Good("All bought!"))
+    local nDeals = ns.Deals and #ns.Deals.list or 0
+    p.sum:SetText((toBuy > 0 and (toBuy .. " to buy, about " .. M(total)) or ns.Good("All bought!"))
+        .. (nDeals > 0 and ("   " .. ns.Good(nDeals .. " deal" .. (nDeals == 1 and "" or "s"))) or ""))
 
     -- current item
     local e = cur.id and self:Entry(cur.id)
@@ -523,8 +577,12 @@ function Shop:UpdatePanel()
         local _, _, _, icon = ns.ItemInfo(e.id)
         p.icon:SetTexture(icon or 134400)
         p.name:SetText(e.name)
-        p.counts:SetText(("Need %d   have %d   |cffffd100still to buy %d|r"):format(e.need, e.have, e.buy)
-            .. ((e.alts or 0) > 0 and ("   |cff80c8ffyour alts have " .. e.alts .. "|r") or ""))
+        if e.deal then
+            p.counts:SetText(ns.Good("Deal") .. "  |cffc8c8c8" .. ns.Deals:Why(e.deal) .. ": up to " .. e.buy .. " at " .. ns.Money(e.maxUnit, true) .. " or less|r")
+        else
+            p.counts:SetText(("Need %d   have %d   |cffffd100still to buy %d|r"):format(e.need, e.have, e.buy)
+                .. ((e.alts or 0) > 0 and ("   |cff80c8ffyour alts have " .. e.alts .. "|r") or ""))
+        end
         local res = cur.result
         if cur.state == "searching" then
             p.result:SetText(cur.waiting and "|cff9a9a9aWaiting for the auction house...|r" or "|cff9a9a9aSearching...|r")
@@ -556,10 +614,13 @@ function Shop:UpdatePanel()
             p.result:SetText(ns.Good("Bought!") .. " |cff9a9a9aChecking your bags...|r")
             buttons("Buy", false)
         elseif res and res.kind == "commodity" then
-            local qty = math.min(e.buy, res.available)
-            local tot, got, top = priceFor(res.rows, qty)
+            local rows = dealRows(res.rows, e.maxUnit)
+            local qty = math.min(e.buy, available(rows))
+            local tot, got, top = priceFor(rows, qty)
             p.result:SetText(("%d for %s  |cff9a9a9a(up to %s each)|r"):format(got, M(tot), M(top)))
-            if res.available < e.buy then
+            if e.deal then
+                p.note:SetText(got > 0 and ("Worth " .. M(e.deal.ref * got) .. " at the " .. (e.deal.kind == "cheap" and "usual price" or "vendor") .. ".") or "|cffff9933Gone: someone bought them first.|r")
+            elseif res.available < e.buy then
                 p.note:SetText("|cffff9933Only " .. res.available .. " for sale: buy them, then farm or check back for the rest.|r")
             elseif cur.usual and tot > cur.usual * qty * 1.25 then
                 p.note:SetText("|cffff9933Pricier than usual right now (usually about " .. M(cur.usual * qty) .. ").|r")
@@ -591,6 +652,21 @@ function Shop:UpdatePanel()
             r.count:SetText(done and ns.Good("have " .. it.have) or ("|cffffd100buy " .. it.buy .. "|r"))
             r.cost:SetText(done and "" or ns.Money(it.cost, false, true))
             r.sel:SetShown(it.id == cur.id)
+            r:Show()
+        end
+    end
+    for _, d in ipairs(ns.Deals and ns.Deals.list or {}) do
+        if shown < ROWS then
+            shown = shown + 1
+            local r = p.rows[shown]
+            local it = ns.Deals:Entry(d.id)
+            r.id, r.e = d.id, it
+            local _, _, _, icon = ns.ItemInfo(d.id)
+            r.icon:SetTexture(icon or 134400)
+            r.name:SetText(it.name)
+            r.count:SetText(ns.Good("deal x" .. d.qty))
+            r.cost:SetText(ns.Good("+" .. ns.Money(d.gain, true, true)))
+            r.sel:SetShown(d.id == cur.id)
             r:Show()
         end
     end

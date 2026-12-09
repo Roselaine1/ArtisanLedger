@@ -12,6 +12,17 @@ Your settings and character data live in `WTF\...\SavedVariables`, not in this f
 
 Without GitHub Desktop: download `ArtisanLedger-v….zip` from the [latest release](https://github.com/Roselaine1/ArtisanLedger/releases/latest) and unzip it so the `ArtisanLedger` folder lands in `_forever_\Interface\AddOns`.
 
+## What's new in 2.12.0: deals
+
+- **Every auction house scan now looks for deals,** and tells you in chat (once per deal, with a sound):
+  - **Under vendor price:** anything listed for less than a vendor pays for it. Buy it, sell it to a vendor, keep the difference.
+  - **Vendor materials under the vendor's price:** thread, dyes, vials and the like listed below what the vendor charges.
+  - **Cheap materials:** anything your recipes use at 70% or less of its usual price (the 7-day average), when it saves at least 20 silver.
+- **The shopper lists the deals under your shopping list,** with what each one is worth. Your list comes first, then the deals, best first.
+- **One key buys them: Key Bindings > AddOns > Artisan Ledger > "Buy next".** Press it to search, press again to buy, press again to confirm. The live price is checked every time: a deal only buys what's still at or under its limit, and if the price jumped before you confirmed, it cancels instead of buying.
+- **Why not fully automatic:** the game only lets an addon spend gold on the auction house when you press a key or click, one press per purchase. Buying with no press isn't possible for any addon (and doing it with outside tools gets accounts banned). The key makes it one press per step.
+- Turn deals off under Options if you don't want them ("Find deals in each scan").
+
 ## What's new in 2.11.0: faster, and ranked by gold a day
 
 - **Ranked by the gold a day it can bring, not just the margin.** "Best money now", what's worth learning and the side panel now multiply each craft's profit by what you can actually sell: a quarter of what sells on your AH each day (between one every four days and five a day), or one a day where there's no sales data yet, less if the market is slow or flooded. A 5g profit that sells twenty a day now beats a 20g profit nobody buys. Where the sales speed is known, the row shows "~Xg/day", and the recipe page's Market line says what's yours a day.

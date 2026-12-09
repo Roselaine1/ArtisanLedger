@@ -370,6 +370,10 @@ function O:Build()
         function() return S().autoScan ~= false end, function(v) S().autoScan = v end,
         "One full scan every 15 minutes, never while the Sell tab is open. If StealthCombatUI is installed, both addons read the same scan, so neither uses up the other's allowance.")
     y = y - 30
+    checkbox(pg, "Find deals in each scan (under vendor price, or cheap materials)", x, y,
+        function() return S().deals ~= false end, function(v) S().deals = v end,
+        "After each scan: anything listed for less than a vendor pays, vendor materials listed under the vendor's price, and materials your recipes use at 70% or less of their usual price. They go in the shopper; Buy, or the \"Buy next deal\" key (Key Bindings > AddOns > Artisan Ledger), grabs them. The live price is checked first, and nothing is bought above the deal's limit.")
+    y = y - 30
     local resetLogBtn = ns.UI.Button(pg, "Clear craft history...", BW, 24)
     resetLogBtn:SetPoint("TOPLEFT", x, y)
     resetLogBtn:SetScript("OnClick", function()

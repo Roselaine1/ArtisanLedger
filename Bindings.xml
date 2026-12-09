@@ -1,0 +1,5 @@
+<Bindings>
+    <Binding name="ARTISANLEDGER_BUYNEXT" header="ARTISANLEDGER" category="ADDONS">
+        ArtisanLedger_BuyNext()
+    </Binding>
+</Bindings>

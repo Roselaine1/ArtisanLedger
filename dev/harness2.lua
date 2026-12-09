@@ -142,7 +142,7 @@ ArtisanLedgerDB = { characters = { ["Player-Realm"] = { professions = { [1] = { 
                                    ["Player-1111-00FF00AA"] = { name = "Alt", professions = { [333] = { name = "Enchanting", known = {}, unknown = {} } }, log = {}, totals = { crafts = 2, cost = 100, value = 300 } } } }
 local registered
 Settings = { RegisterCanvasLayoutCategory = function(c, n) registered = n return {} end, RegisterAddOnCategory = function() end }
-for _, f in ipairs({ "Core.lua", "Themes.lua", "Prices.lua", "Recipes.lua", "Tracker.lua", "Market.lua", "RepData.lua", "Reputation.lua", "Tier.lua", "SourceData.lua", "ForeverDBData.lua", "Sources.lua", "Disenchant.lua", "Gold.lua", "Bank.lua", "Alts.lua", "Materials.lua", "Farm.lua", "Leveling.lua", "Skin.lua", "History.lua", "UI.lua", "Craft.lua", "Shopping.lua", "Mail.lua", "Ledger.lua", "Side.lua", "Anim.lua", "Options.lua", "Minimap.lua", "API.lua" }) do
+for _, f in ipairs({ "Core.lua", "Themes.lua", "Prices.lua", "Recipes.lua", "Tracker.lua", "Market.lua", "RepData.lua", "Reputation.lua", "Tier.lua", "SourceData.lua", "ForeverDBData.lua", "Sources.lua", "Disenchant.lua", "Gold.lua", "Bank.lua", "Alts.lua", "Materials.lua", "Farm.lua", "Leveling.lua", "Skin.lua", "History.lua", "UI.lua", "Craft.lua", "Shopping.lua", "Deals.lua", "Mail.lua", "Ledger.lua", "Side.lua", "Anim.lua", "Options.lua", "Minimap.lua", "API.lua" }) do
     assert(loadfile(dir .. f))("ArtisanLedger", ns)
 end
 local fire = function(e, ...) eventScripts(nil, e, ...) end
@@ -1891,5 +1891,77 @@ do
     eq(known, false, "no sales data") eq(g, 1000, "one a day")
     eq(ns.Market:GoldPerDay(nil, 500), 500, "enchants count one a day")
     R.noCache = true
+end
+
+-- ===== 2.12.0: deals (under vendor price, cheap materials) and the Buy-next key
+do
+    local Shop, D = ns.Shopping, ns.Deals
+    Shop:Clear()
+    itemDB[9961] = { "Vendor Trash Gem", 500 }   -- vendors pay 5s
+    itemDB[9962] = { "Deal Leather", 10 }
+    itemDB[9963] = { "Plain Item", 10 }
+    ns.db.recipes[9960] = { n = "Deal Kit", prof = 165, out = 9963, qmin = 1, r = { { id = 9962, q = 2 } } }
+    ns.PricesChanged()
+    ns.db.prices.history[9962] = { [math.floor(now / 86400) - 2] = 1000, [math.floor(now / 86400) - 1] = 1000 }
+    ns.db.prices.history[9962][math.floor(now / 86400)] = 400
+    local buckets = {
+        [9961] = { { 300, 4 }, { 450, 2 }, { 900, 10 } },  -- 6 under 5s: +5s*6 - (12+9)s = 9s
+        [9962] = { { 400, 20 }, { 1000, 50 } },            -- usual 10s, 20 at 4s: saves 120s
+        [9963] = { { 900, 5 } },                           -- nothing special
+    }
+    local found = D:Find(buckets, {})
+    local by = {} for _, d in ipairs(found) do by[d.id] = d end
+    eq(by[9961] and by[9961].kind, "vendor", "under vendor price found")
+    eq(by[9961].qty, 6, "only the ones under what vendors pay")
+    eq(by[9961].gain, 500 * 6 - (300 * 4 + 450 * 2), "profit from vendoring them")
+    eq(by[9962] and by[9962].kind, "cheap", "cheap material found")
+    eq(by[9962].qty, 20, "the cheap ones only")
+    eq(by[9962].limit, 700, "pays at most 70% of usual")
+    eq(by[9963], nil, "normal prices aren't deals")
+    eq(found[1].id, 9962, "biggest gain first")
+    -- the scan announces them and they go in the shopper
+    local printed = {}
+    local oldPrint = ns.Print ns.Print = function(m) printed[#printed + 1] = m end
+    fire("AUCTION_HOUSE_SHOW")
+    ns.db.settings.deals = true -- (earlier tests click every option)
+    D:OnScan(buckets, { [9961] = "Vendor Trash Gem", [9962] = "Deal Leather" }, {})
+    eq(#printed, 1, "one chat line") eq(printed[1]:find("2 deals", 1, true) ~= nil, true, "says how many")
+    D:OnScan(buckets, {}, {})
+    eq(#printed, 1, "no repeat for the same deals")
+    ns.Print = oldPrint
+    local panel = _G.ArtisanLedgerShopper
+    eq(panel._shown, true, "shopper shows the deals")
+    -- Buy next: searches the first deal, buys only what's under the limit
+    local searched, started, confirmed, cancelled
+    C_AuctionHouse.SendSearchQuery = function(key) searched = key.itemID end
+    C_AuctionHouse.StartCommoditiesPurchase = function(id, q) started = { id, q } end
+    C_AuctionHouse.ConfirmCommoditiesPurchase = function(id, q) confirmed = { id, q } end
+    C_AuctionHouse.CancelCommoditiesPurchase = function() cancelled = true end
+    local live = { [9962] = { { unitPrice = 400, quantity = 12 }, { unitPrice = 900, quantity = 50 } } }
+    C_AuctionHouse.GetNumCommoditySearchResults = function(id) return #(live[id] or {}) end
+    C_AuctionHouse.GetCommoditySearchResultInfo = function(id, i) return live[id][i] end
+    Shop.cur.id, Shop.cur.state = nil, "idle"
+    ArtisanLedger_BuyNext()
+    eq(searched, 9962, "key press searches the best deal")
+    fire("COMMODITY_SEARCH_RESULTS_UPDATED", 9962)
+    assert(panel.counts._text:find("Deal"), "panel says it's a deal")
+    ArtisanLedger_BuyNext()
+    eq(started and started[2], 12, "only the 12 still under the limit (the 900s aren't a deal)")
+    fire("COMMODITY_PRICE_UPDATED", 400, 4800)
+    ArtisanLedger_BuyNext()
+    eq(confirmed and confirmed[2], 12, "next press confirms")
+    fire("COMMODITY_PURCHASE_SUCCEEDED")
+    eq(D:Get(9962).qty, 8, "deal shrinks by what was bought")
+    -- price jumped between search and quote: cancelled, never bought
+    confirmed = nil
+    Shop:Select(9962)
+    fire("COMMODITY_SEARCH_RESULTS_UPDATED", 9962)
+    ArtisanLedger_BuyNext()
+    fire("COMMODITY_PRICE_UPDATED", 950, 950 * 8)
+    eq(cancelled, true, "over the limit: cancelled")
+    eq(confirmed, nil, "and not bought")
+    eq(D:Get(9962), nil, "that deal is dropped")
+    fire("AUCTION_HOUSE_CLOSED")
+    D:Set({})
 end
 realPrint("ALL WIDGET TESTS PASSED\n")

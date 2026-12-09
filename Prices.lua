@@ -358,6 +358,10 @@ local function processScan()
             local ok, err = pcall(ns.Market.OnScan, ns.Market, buckets, names, prev)
             if not ok then geterrorhandler()(err) end
         end
+        if ns.Deals then
+            local ok, err = pcall(ns.Deals.OnScan, ns.Deals, buckets, names, prev)
+            if not ok then geterrorhandler()(err) end
+        end
         scanning = false
         Prices.lastScanDone = time()
         Prices.scanStatus = ("Scanned %d auctions, %d items priced."):format(total, items)
