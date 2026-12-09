@@ -123,16 +123,6 @@ function DE:EvenOddsPrice(itemID)
     end
 end
 
--- Enchanting skill needed to disenchant it (Classic rules, which Forever kept)
-function DE:SkillNeeded(itemID)
-    local _, _, quality, ilvl = (C_Item and C_Item.GetItemInfo or GetItemInfo)(itemID)
-    if not ilvl then return nil end
-    if quality == 4 then return ilvl <= 45 and 225 or 300 end
-    if ilvl <= 20 then return 1 end
-    if ilvl > 65 then return 300 end
-    return math.min(300, 25 * math.ceil((ilvl - 20) / 5))
-end
-
 -- Your best enchanter (any character): skill, name
 function DE:BestEnchanter()
     local best, who = nil, nil
@@ -146,12 +136,11 @@ function DE:BestEnchanter()
     return best, who
 end
 
--- Can one of your characters disenchant it?
+-- Can one of your characters disenchant it? On Forever any enchanter can disenchant anything,
+-- whatever their skill or level.
 function DE:CanDisenchant(itemID)
     local skill, who = self:BestEnchanter()
-    local need = self:SkillNeeded(itemID)
-    if not (skill and need) then return false end
-    return skill >= need, who
+    return skill ~= nil, who
 end
 
 function DE:IsEnchanter()

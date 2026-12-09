@@ -2057,12 +2057,11 @@ do
     eq(avg, 646, "average disenchant value")
     -- beats 3s: dust 3, 4 or 5 (3/4 of 76%) + any essence (20%) + the shard (4%) = 81%
     eq(math.floor(odds * 100 + 0.5), 81, "odds of beating the cost")
-    eq(DE:SkillNeeded(9981), 75, "item level 35 needs 75 skill")
     -- an enchanter on the account
-    local ench = { name = "Enchanting", skill = 100, known = {}, unknown = {} }
+    local ench = { name = "Enchanting", skill = 1, known = {}, unknown = {} }
     ns.char.professions[333] = ench
-    eq(DE:BestEnchanter(), 100, "your enchanter")
-    eq(DE:CanDisenchant(9981), true, "can disenchant it")
+    eq(DE:BestEnchanter(), 1, "your enchanter")
+    eq(DE:CanDisenchant(9981), true, "skill 1 disenchants anything on Forever")
     -- the DE tab: a craft that makes the cloak
     ns.db.recipes[9980] = { n = "Test Cloak", prof = 197, out = 9981, qmin = 1, r = { { id = 9953, q = 3 } } }
     ns.db.prices.vendor[9953] = { unit = 100, t = now }
@@ -2088,9 +2087,13 @@ do
     eq(d.gain, 646 - 300, "average gain")
     eq(d.limit, 400, "limit: where the odds drop under 50%")
     eq(d.odds >= 0.5, true, "and better than even odds")
-    ns.char.professions[333] = nil
+    local removed = {}
+    for _, c in pairs(ns.db.characters) do
+        for pid, pr in pairs(c.professions or {}) do if pr.name == "Enchanting" then removed[#removed + 1] = { c, pid, pr } c.professions[pid] = nil end end
+    end
     found = D:Find({ [9981] = { { 300, 1 } } }, {})
     eq(#found, 0, "no enchanter, no disenchant deals")
+    for _, r in ipairs(removed) do if r[1] ~= ns.char then r[1].professions[r[2]] = r[3] end end
     ns.char.professions[197] = savedTL
     ns.db.settings.ahCut = 0.05
     L.state.filter = "profit"
