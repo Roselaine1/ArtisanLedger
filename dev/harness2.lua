@@ -1912,6 +1912,12 @@ do
     ns.db.settings.dealVendorPct = 99 ns.db.settings.dealCheapPct = 70
     local found = D:Find(buckets, {})
     local by = {} for _, d in ipairs(found) do by[d.id] = d end
+    eq(by[9962], nil, "cheap but not needed: not a deal")
+    Shop:AddItem(9962, 20)
+    found = D:Find(buckets, {})
+    by = {} for _, d in ipairs(found) do by[d.id] = d end
+    eq(by[9961].profit, true, "vendor flip is profit")
+    eq(by[9962].profit, false, "cheap material is a saving")
     eq(by[9961] and by[9961].kind, "vendor", "under vendor price found")
     eq(by[9961].qty, 6, "only the ones under what vendors pay")
     eq(by[9961].gain, 500 * 6 - (300 * 4 + 450 * 2), "profit from vendoring them")
@@ -1919,7 +1925,7 @@ do
     eq(by[9962].qty, 20, "the cheap ones only")
     eq(by[9962].limit, 700, "pays at most 70% of usual")
     eq(by[9963], nil, "normal prices aren't deals")
-    eq(found[1].id, 9962, "biggest gain first")
+    eq(found[1].id, 9962, "most per press first")
     -- the scan announces them and they go in the shopper
     local printed = {}
     local oldPrint = ns.Print ns.Print = function(m) printed[#printed + 1] = m end

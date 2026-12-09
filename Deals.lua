@@ -49,17 +49,39 @@ local function under(list, limit)
     return qty, cost, low, n
 end
 
--- The usual price, from before this scan: the 7-day average, else the last scan's price
+-- The usual price, from before today: the lowest of the 7-day median, the 3-day median and the last
+-- day's price, so a market that's falling (a new raid, a patch) sets a new normal instead of making
+-- everything look cheap
+local function median(t)
+    if #t == 0 then return nil end
+    table.sort(t)
+    local m = math.floor((#t + 1) / 2)
+    return #t % 2 == 1 and t[m] or (t[m] + t[m + 1]) / 2
+end
 local function usual(itemID, prev)
-    local _, avg = ns.Prices:Trend(itemID)
-    if avg and avg > 0 then return avg end
+    local hist = ns.Prices:History(itemID, 8)
+    local todayN = ns.Prices.Today and ns.Prices.Today()
+    local week = {}
+    for _, h in ipairs(hist) do if h[1] ~= todayN then week[#week + 1] = h[2] end end
+    local recent = {}
+    for i = math.max(1, #week - 2), #week do recent[#recent + 1] = week[i] end
+    local last = week[#week]
+    local a, b = median(week), median(recent)
+    local u = a and b and math.min(a, b) or a or b
+    if u and last then u = math.min(u, last) end -- never above the last day's price
+    if u and u > 0 then return u end
     local p = prev and prev[itemID]
     return p and p.unit
 end
+Deals.Usual = usual
 
 -- buckets[itemID] = { {unit, count}, ... } from the scan; prev[itemID] = { unit, t } before it
 function Deals:Find(buckets, prev)
     local found = {}
+    -- materials are only a deal if you need them: buying 200 of something cheap you won't use
+    -- isn't saving anything
+    local need = {}
+    for _, e in ipairs((ns.Shopping:Needs())) do if e.buy > 0 then need[e.id] = e.buy end end
     for itemID, list in pairs(buckets) do
         local deal
         -- 1. less than a vendor pays you
@@ -75,13 +97,13 @@ function Deals:Find(buckets, prev)
                 end
             end
         end
-        -- 2./3. materials your recipes use
-        if not deal and ns.Materials.IsReagent(itemID) then
+        -- 2./3. materials on your shopping list, cheaper than usual: a saving, not a profit
+        if not deal and need[itemID] then
             local vend = ns.Prices:VendorBuy(itemID)
             if vend and vend > 0 then
                 local limit = math.floor(vend * 0.9)
                 local qty, cost = under(list, limit)
-                qty = math.min(qty, self.MAX_QTY)
+                qty = math.min(qty, need[itemID])
                 if qty > 0 and vend * qty - cost >= self.MIN_FLIP then
                     deal = { kind = "under", limit = limit, qty = qty, gain = vend * qty - cost, ref = vend }
                 end
@@ -90,7 +112,7 @@ function Deals:Find(buckets, prev)
                 if u and u > 0 then
                     local limit = math.floor(u * (ns.db.settings.dealCheapPct or 70) / 100)
                     local qty, cost = under(list, limit)
-                    qty = math.min(qty, self.MAX_QTY)
+                    qty = math.min(qty, need[itemID])
                     if qty > 0 and u * qty - cost >= self.MIN_SAVING then
                         deal = { kind = "cheap", limit = limit, qty = qty, gain = u * qty - cost, ref = u }
                     end
@@ -99,6 +121,7 @@ function Deals:Find(buckets, prev)
         end
         if deal then
             deal.id = itemID
+            deal.profit = deal.kind == "vendor" -- real money in; the others are money not spent
             local _, _, low, listings = under(list, deal.limit)
             deal.low = low
             -- presses it takes: one for a material (bought in one go), one per listing otherwise
@@ -119,6 +142,7 @@ end
 function Deals:OnScan(buckets, names, prev)
     if not ns.db.settings.deals then self:Set({}) return end
     local found = self:Find(buckets, prev)
+    for _, d in ipairs(found) do d.name = names and names[d.id] end
     self:Set(found)
     -- tell you about the new ones (or ones that got cheaper)
     local new = {}
@@ -145,9 +169,28 @@ function Deals:Get(itemID) return byID[itemID] end
 
 -- Everything on the route: total gain and presses
 function Deals:Totals()
-    local gain, presses = 0, 0
-    for _, d in ipairs(self.list) do gain, presses = gain + d.gain, presses + d.presses end
-    return gain, presses
+    local profit, saved, presses = 0, 0, 0
+    for _, d in ipairs(self.list) do
+        if d.profit then profit = profit + d.gain else saved = saved + d.gain end
+        presses = presses + d.presses
+    end
+    return profit, saved, presses
+end
+
+-- The shopper's header: "3 flips +12g, saves 4g, 5 presses"
+function Deals:RouteText()
+    local profit, saved, presses = self:Totals()
+    local parts = {}
+    if profit > 0 then parts[#parts + 1] = ns.Good("+" .. ns.Money(profit, true, true)) end
+    if saved > 0 then parts[#parts + 1] = "|cff80c8ffsaves " .. ns.Money(saved, true, true) .. "|r" end
+    return table.concat(parts, ", ") .. " |cff9a9a9ain " .. presses .. " press" .. (presses == 1 and "" or "es") .. "|r"
+end
+
+-- "+5g" for money you make, "saves 5g" for money you don't spend
+function Deals:GainText(d, short)
+    local m = ns.Money(d.gain, true, true)
+    if d.profit then return ns.Good("+" .. m) end
+    return "|cff80c8ff" .. (short and "-" or "saves ") .. m .. "|r"
 end
 
 -- Bought some: the deal shrinks, and goes when it's used up
@@ -171,7 +214,9 @@ end
 
 function Deals:Short(d, name)
     name = name or ns.ItemInfo(d.id) or ("item " .. d.id)
-    return ("%s x%d at %s (%s), +%s"):format(name, d.qty, ns.Money(d.low or d.limit, true, true), self:Why(d), ns.Money(d.gain, true, true))
+    name = name or d.name or ns.ItemInfo(d.id) or ("item " .. d.id)
+    return ("%s x%d at %s (%s), %s %s"):format(name, d.qty, ns.Money(d.low or d.limit, true, true), self:Why(d),
+        d.profit and "vendor it for +" or "saves", ns.Money(d.gain, true, true))
 end
 
 -- The shopper's view of a deal: what to buy and the most to pay each
@@ -179,5 +224,5 @@ function Deals:Entry(itemID)
     local d = byID[itemID]
     if not d then return nil end
     return { id = d.id, need = d.qty, have = 0, buy = d.qty, unit = d.low, src = "deal", cost = (d.low or d.limit) * d.qty,
-        name = ns.ItemInfo(d.id) or ("Item " .. d.id), deal = d, maxUnit = d.limit, from = { "deal: " .. self:Why(d) } }
+        name = ns.ItemInfo(d.id) or d.name or ("Item " .. d.id), deal = d, maxUnit = d.limit, from = { "deal: " .. self:Why(d) } }
 end

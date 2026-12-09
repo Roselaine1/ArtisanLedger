@@ -12,6 +12,13 @@ Your settings and character data live in `WTF\...\SavedVariables`, not in this f
 
 Without GitHub Desktop: download `ArtisanLedger-v….zip` from the [latest release](https://github.com/Roselaine1/ArtisanLedger/releases/latest) and unzip it so the `ArtisanLedger` folder lands in `_forever_\Interface\AddOns`.
 
+## What's new in 2.13.1: deals fixed (profit vs. savings)
+
+- **Only "flips" are profit.** A flip is an item listed for less than a vendor pays for it: buy it, vendor it, keep the difference. These show in green as "+gold".
+- **Cheap materials are savings, and only for what you need.** They now show in blue as "saves", only for materials on your shopping list, and never more than you still need. Before, any material your recipes use counted, up to 200 of it, and the "+gold" made it look like profit you'd get by vendoring it. You wouldn't.
+- **"Usual price" no longer lags a falling market.** It's now the lowest of the 7-day median, the 3-day median and yesterday's price. With the raids opening on December 9, raid materials (Bottled Screams, Lich's Index Finger, Undeath Engine) dropped to a fifth of last week's price, and the old 7-day average made every one of them look like a bargain.
+- The header splits the route: "+12g, saves 4g in 9 presses".
+
 ## What's new in 2.13.0: one press per purchase, the best route first
 
 - **Your limits.** Options > prices: "Vendor deals: pay at most" (default 95% of what a vendor pays) and "Cheap materials: at most" (default 70% of the usual price). Nothing above them is ever bought.

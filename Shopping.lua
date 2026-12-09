@@ -212,9 +212,10 @@ function Shop:NextToBuy(after)
 end
 
 function Shop:Entry(itemID)
-    for _, e in ipairs((self:Needs())) do if e.id == itemID and e.buy > 0 then return e end end
+    -- a deal first (it carries the price limit), then the list
     local deal = ns.Deals and ns.Deals:Entry(itemID)
     if deal then return deal end
+    for _, e in ipairs((self:Needs())) do if e.id == itemID and e.buy > 0 then return e end end
     for _, e in ipairs((self:Needs())) do if e.id == itemID then return e end end
 end
 
@@ -597,8 +598,7 @@ function Shop:UpdatePanel()
     local list, total, toBuy = self:Needs()
     local nDeals = ns.Deals and #ns.Deals.list or 0
     p.sum:SetText((toBuy > 0 and (toBuy .. " to buy, about " .. M(total)) or ns.Good("All bought!"))
-        .. (nDeals > 0 and ("   " .. ns.Good(nDeals .. " deal" .. (nDeals == 1 and "" or "s") .. ": +" .. ns.Money((ns.Deals:Totals()), true, true)
-            .. " in " .. select(2, ns.Deals:Totals()) .. " presses")) or ""))
+        .. (nDeals > 0 and ("   " .. ns.Deals:RouteText()) or ""))
 
     -- current item
     local e = cur.id and self:Entry(cur.id)
@@ -718,8 +718,8 @@ function Shop:UpdatePanel()
             local _, _, _, icon = ns.ItemInfo(d.id)
             r.icon:SetTexture(icon or 134400)
             r.name:SetText(it.name)
-            r.count:SetText(ns.Good("deal x" .. d.qty))
-            r.cost:SetText(ns.Good("+" .. ns.Money(d.gain, true, true)))
+            r.count:SetText((d.profit and ns.Good("flip") or "|cff80c8ffcheap|r") .. " |cffc8c8c8x" .. d.qty .. "|r")
+            r.cost:SetText(ns.Deals:GainText(d, true))
             r.sel:SetShown(d.id == cur.id)
             r:Show()
         end
