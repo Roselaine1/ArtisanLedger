@@ -123,7 +123,7 @@ end
 function A:ColoredName(c)
     local col = c.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[c.class]
     local hex = col and col.colorStr and ("|c" .. col.colorStr) or "|cffffffff"
-    return hex .. (c.name or "?") .. "|r"
+    return hex .. (c.fullName or c.name or "?") .. "|r"
 end
 
 function A:Names(list, max)

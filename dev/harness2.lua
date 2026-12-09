@@ -142,7 +142,7 @@ ArtisanLedgerDB = { characters = { ["Player-Realm"] = { professions = { [1] = { 
                                    ["Player-1111-00FF00AA"] = { name = "Alt", professions = { [333] = { name = "Enchanting", known = {}, unknown = {} } }, log = {}, totals = { crafts = 2, cost = 100, value = 300 } } } }
 local registered
 Settings = { RegisterCanvasLayoutCategory = function(c, n) registered = n return {} end, RegisterAddOnCategory = function() end }
-for _, f in ipairs({ "Core.lua", "Themes.lua", "Prices.lua", "Recipes.lua", "Tracker.lua", "Market.lua", "RepData.lua", "Reputation.lua", "SourceData.lua", "Sources.lua", "Disenchant.lua", "Gold.lua", "Bank.lua", "Alts.lua", "Materials.lua", "Farm.lua", "Leveling.lua", "Skin.lua", "History.lua", "UI.lua", "Craft.lua", "Shopping.lua", "Mail.lua", "Ledger.lua", "Side.lua", "Anim.lua", "Options.lua", "Minimap.lua", "API.lua" }) do
+for _, f in ipairs({ "Core.lua", "Themes.lua", "Prices.lua", "Recipes.lua", "Tracker.lua", "Market.lua", "RepData.lua", "Reputation.lua", "Tier.lua", "SourceData.lua", "ForeverDBData.lua", "Sources.lua", "Disenchant.lua", "Gold.lua", "Bank.lua", "Alts.lua", "Materials.lua", "Farm.lua", "Leveling.lua", "Skin.lua", "History.lua", "UI.lua", "Craft.lua", "Shopping.lua", "Mail.lua", "Ledger.lua", "Side.lua", "Anim.lua", "Options.lua", "Minimap.lua", "API.lua" }) do
     assert(loadfile(dir .. f))("ArtisanLedger", ns)
 end
 local fire = function(e, ...) eventScripts(nil, e, ...) end
@@ -1798,5 +1798,63 @@ do
     eq(requests, before, "auto scan can be turned off")
     fire("AUCTION_HOUSE_CLOSED")
     ns.db.settings.autoScan = true
+end
+
+-- ===== 2.10.0: Artisan's Tier planner
+do
+    local L, main = ns.Ledger, _G.ArtisanLedgerMain
+    table.insert(factions, { name = "Guardians of Hyjal", factionID = 2600, reaction = 6, currentStanding = 9500 })
+    ns.db.factionIDs["Guardians of Hyjal"] = nil
+    local bags = { [274030] = 4, [15407] = 2, [248825] = 30, [14341] = 8 }
+    local oldCount = C_Item.GetItemCount
+    C_Item.GetItemCount = function(id) return bags[id] or 0 end
+    -- a legs pattern (8 essence, Friendly) and a gloves pattern (6 essence, Honored)
+    ns.db.recipes[1292920] = { n = "Grovekeeper Trousers", prof = 165, out = 273884,
+        r = { { id = 274030, q = 5 }, { id = 15407, q = 4 }, { id = 248825, q = 24 }, { id = 14341, q = 8 } } }
+    ns.db.recipes[1292921] = { n = "Grovekeeper Grips", prof = 165, out = 273885,
+        r = { { id = 274030, q = 3 }, { id = 15407, q = 2 }, { id = 248825, q = 18 }, { id = 14341, q = 8 } } }
+    local savedLW = ns.char.professions[165]
+    ns.char.professions[165] = { name = "Leatherworking", skill = 300, max = 300, known = { [1292921] = true }, unknown = { [1292920] = true } }
+    local T = ns.Tier
+    eq(T:Relevant(), true, "leatherworkers get the planner")
+    local trousers = T:Plan(1292920)
+    eq(trousers.patternEss, 8, "legs pattern costs 8 essence")
+    eq(trousers.craftEss, 5, "and the craft takes 5")
+    eq(trousers.essNeed, 13, "13 in all") eq(trousers.essHave, 4, "you have 4") eq(trousers.essShort, 9, "9 short")
+    eq(trousers.repOK, true, "Honored covers Friendly")
+    eq(trousers.ready, false, "not ready")
+    local hides
+    for _, m in ipairs(trousers.mats) do if m.id == 15407 then hides = m end end
+    eq(hides.short, 2, "2 Cured Rugged Hide short")
+    local grips = T:Plan(1292921)
+    eq(grips.patternEss, 0, "a known pattern costs nothing more")
+    eq(grips.essNeed, 3, "craft essence only") eq(grips.essShort, 0, "enough essence")
+    eq(grips.ready, true, "grips ready to craft")
+    eq(T:StatusText(grips):find("Craft", 1, true) ~= nil, true, "status says craft")
+    local lines = table.concat(T:Lines(trousers), "\n")
+    eq(lines:find("9 essence", 1, true) ~= nil, true, "says how much essence is missing")
+    eq(lines:find("Rousing Seed Pod", 1, true) ~= nil, true, "explains the wear limit")
+    local list = T:List(165)
+    eq(list[1].id, 1292921, "ready piece first")
+    L:Show()
+    local tab
+    for _, b in ipairs(main.filters) do if b.key == "tier" then tab = b end end
+    eq(tab._shown ~= false, true, "Tier tab shows for a leatherworker")
+    L.state.filter = "tier" L.state.prof = nil L.state.offset = 0
+    L:Refresh()
+    eq(main.hProfit.t:GetText(), "Essence", "essence column")
+    L:Click({ id = 1292920, rec = ns.db.recipes[1292920], learn = true }, "LeftButton")
+    L:Refresh()
+    eq(main.detail.learnSec.label:GetText(), "Artisan's Tier plan", "plan heading")
+    eq(main.detail.learnText:GetText():find("Malleable Essence of Nature: ", 1, true) ~= nil, true, "plan on the detail page")
+    local saved = {}
+    for _, pid in ipairs({ 164, 165, 197 }) do saved[pid] = ns.char.professions[pid] ns.char.professions[pid] = nil end
+    L:Refresh()
+    eq(tab._shown, false, "no Tier tab without LW/TL/BS")
+    eq(L.state.filter, "profit", "falls back to Profitable")
+    for pid, p in pairs(saved) do ns.char.professions[pid] = p end
+    ns.char.professions[165] = savedLW
+    C_Item.GetItemCount = oldCount
+    L.state.selected = nil
 end
 realPrint("ALL WIDGET TESTS PASSED\n")

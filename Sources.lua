@@ -82,10 +82,36 @@ function Src:For(rec)
     end
     local db = ns.SourceData and ns.SourceData[norm(rec.n)]
     if db then
-        local LABEL = { T = "Trainer", A = "Starting recipe", V = "Vendor", D = "Drop", Q = "Quest" }
-        return LABEL[db[2]] or "Other", "data", db
+        return Src.LABEL[db[2]] or "Other", "data", db
+    end
+    -- ForeverDB (the shared Forever database), looked up by the recipe's spell ID
+    local list = Src:ForeverDB(rec)
+    if list and list[1] then
+        local first = list[1]
+        return Src.LABEL[first[1]] or "Other", "data", { nil, first[1], first[2], fdb = list }
     end
     return "Unknown", "unknown", nil
+end
+
+Src.LABEL = { T = "Trainer", A = "Starting recipe", V = "Vendor", D = "Drop", Q = "Quest", C = "Container",
+    N = "Not in game" }
+
+-- The recipe's spell ID: saved recipes are keyed by it
+local idOf = setmetatable({}, { __mode = "k" })
+function Src:RecipeID(rec)
+    if not rec then return nil end
+    if rec.id then return rec.id end
+    local id = idOf[rec]
+    if id then return id end
+    for k, r in pairs(ns.db.recipes or {}) do idOf[r] = k end
+    return idOf[rec]
+end
+
+-- Every way ForeverDB knows to get the recipe: { { kind, text, patternItemID }, ... }
+function Src:ForeverDB(rec)
+    local data = ns.ForeverDB and ns.ForeverDB.sources
+    local id = data and self:RecipeID(rec)
+    return id and data[id] or nil
 end
 
 function Src:AddTooltip(tt, rec)
@@ -102,11 +128,25 @@ function Src:AddTooltip(tt, rec)
         tt:AddLine(detail, 0.85, 0.85, 0.85, true)
         local db = ns.SourceData and ns.SourceData[norm(rec.n)]
         if db then tt:AddLine("Public sources: " .. db[3], 0.6, 0.6, 0.6, true) end
+    elseif kind == "data" and detail.fdb then
+        for _, x in ipairs(detail.fdb) do
+            tt:AddLine(self.LABEL[x[1]] or "Source", 0.8, 0.8, 0.8)
+            tt:AddLine(x[2], 1, 1, 1, true)
+        end
+        tt:AddLine("From ForeverDB (" .. (ns.ForeverDB.build or "") .. ").", 0.5, 0.5, 0.5, true)
     elseif kind == "data" then
-        local KIND = { T = "Trainer", A = "Starting recipe", V = "Vendor", D = "Drop", Q = "Quest" }
-        tt:AddDoubleLine(KIND[detail[2]] or "Source", " ", 0.8, 0.8, 0.8)
+        tt:AddDoubleLine(self.LABEL[detail[2]] or "Source", " ", 0.8, 0.8, 0.8)
         tt:AddLine(detail[3], 1, 1, 1, true)
         tt:AddLine("From public sources (wow.gg, Warcraft Wiki), Nov 2026.", 0.5, 0.5, 0.5, true)
+        -- other ways ForeverDB knows of
+        local seen = { [detail[2]] = true }
+        if detail[2] == "A" then seen.T = true end
+        for _, x in ipairs(self:ForeverDB(rec) or {}) do
+            if not seen[x[1]] and x[1] ~= "N" then
+                seen[x[1]] = true
+                tt:AddLine("Also (ForeverDB): " .. (self.LABEL[x[1]] or "Source") .. " - " .. x[2], 0.7, 0.7, 0.7, true)
+            end
+        end
     elseif kind == "unknown" then
         tt:AddLine("No public source documents this recipe yet, and the game lists none.", 0.85, 0.85, 0.85, true)
         tt:AddLine("If a trainer teaches it, it will show here after you visit one.", 0.6, 0.6, 0.6, true)

@@ -72,18 +72,41 @@ end
 -- (older versions used the name, which can be unreadable in Forever's API and merged everyone).
 -- Characters are stored like an alt tracker: one account-wide table keyed "Realm|Name"
 -- (the character's GUID is kept as a field, so a rename can still be matched)
-function ns.CharKey(name, realm)
-    if not (name and realm) then return nil end
-    return realm .. "|" .. name
+-- Characters are saved under "Realm|Name" where there are realms. Forever has none (the realm
+-- name is empty) and its characters have two-part names ("Rose Laine", "Rose Elaine") whose first
+-- part isn't unique, so there they're saved under the character's GUID, which always is.
+function ns.CharKey(name, realm, guid)
+    if name and realm and realm ~= "" then return realm .. "|" .. name end
+    return guid
+end
+
+-- The key a saved character record belongs under
+function ns.RecordKey(c)
+    return c and ns.CharKey(c.name, c.realm, c.guid)
+end
+
+-- "Rose Laine": the first name plus the second part the game reports, when it does
+function ns.PlayerFullName()
+    local name, second = UnitName("player")
+    if not (ns.Readable(name) and name) then return nil end
+    if UnitFullName then
+        local n, r = UnitFullName("player")
+        if ns.Readable(r) and type(r) == "string" and r ~= "" then second = second or r end
+    end
+    local realm = GetRealmName and GetRealmName() or ""
+    if ns.Readable(second) and type(second) == "string" and second ~= "" and second ~= realm then
+        return name .. " " .. second
+    end
+    return name
 end
 
 function ns.PlayerKey()
     local name = UnitName("player")
     local realm = GetNormalizedRealmName and GetNormalizedRealmName() or GetRealmName()
-    if ns.Readable(name) and name and ns.Readable(realm) and realm then return ns.CharKey(name, realm) end
     local guid = UnitGUID and UnitGUID("player")
-    if guid and ns.Readable(guid) then return guid end
-    return nil
+    if not ns.Readable(guid) then guid = nil end
+    if ns.Readable(name) and name and ns.Readable(realm) and realm and realm ~= "" then return ns.CharKey(name, realm) end
+    return guid
 end
 
 -- Fold one saved copy of a character into another (older versions could leave several)
@@ -297,12 +320,15 @@ ns.On("PLAYER_LOGIN", function()
     for k in pairs(chars) do
         if type(k) == "string" and k:match("^Player%-") and not k:match("^Player%-%d+%-%x+$") then chars[k] = nil end
     end
-    -- this character's record, gathered from every older way it may have been saved
+    -- this character's record, gathered from every older way it may have been saved. A record
+    -- that knows its GUID only belongs to the character with that GUID (on Forever two characters
+    -- named "Rose ..." used to share the key "|Rose")
     local c = key and chars[key]
+    if c and guid and c.guid and c.guid ~= guid then c = nil end
     for k, other in pairs(chars) do
         if k ~= key and type(other) == "table" then
             local same = (guid and (k == guid or other.guid == guid))
-                or (name and k == (name .. "-" .. (realm or "Realm")))
+                or (name and not other.guid and (k == (name .. "-" .. (realm or "Realm")) or (k == "|" .. name and guid == nil)))
             if same then
                 c = c and ns.MergeChar(c, other) or other
                 chars[k] = nil
@@ -310,12 +336,20 @@ ns.On("PLAYER_LOGIN", function()
         end
     end
     c = c or { professions = {} }
-    if key then chars[key] = c end
+    if key then
+        -- someone else's record sitting under this key moves to its own key first
+        local there = chars[key]
+        if there and there ~= c and there.guid and there.guid ~= guid then
+            chars[key] = nil
+            chars[there.guid] = chars[there.guid] and ns.MergeChar(chars[there.guid], there) or there
+        end
+        chars[key] = c
+    end
     -- every other character moves to "Realm|Name" too (merging any copies)
     local moves = {}
     for k, other in pairs(chars) do
-        if type(other) == "table" and other ~= c and other.name and other.realm then
-            local want = ns.CharKey(other.name, other.realm)
+        if type(other) == "table" and other ~= c then
+            local want = ns.RecordKey(other)
             if want and k ~= want then moves[#moves + 1] = { k, want } end
         end
     end
@@ -326,6 +360,7 @@ ns.On("PLAYER_LOGIN", function()
     end
     c.professions = c.professions or {}
     c.name = name or c.name
+    c.fullName = ns.PlayerFullName() or c.fullName
     c.realm = realm or c.realm
     c.guid = guid or c.guid
     c.race = ns.PlayerRace() or c.race

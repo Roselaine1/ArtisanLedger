@@ -1286,3 +1286,21 @@ ns.SourceData = {
     ["woolentourniquet"] = { "FA", "T", "Profession trainer (per wow.gg)" },
     ["worldenlarger"] = { "EG", "D", "Weapon Technician, Blackrock Depths (2%)" },
 }
+
+-- Added by hand 2026-12-09: recipes neither list above nor ForeverDB had a source for
+do
+    local add = {
+        ["boltoflinencloth"] = { "TL", "T", "Profession trainer" },
+        ["linencloak"] = { "TL", "T", "Profession trainer" },
+        ["gordokogresuit"] = { "TL", "Q", "Quest \"Gordok Ogre Suit\" from Knot Thimblejack, Dire Maul (North)" },
+        ["winterboots"] = { "LW", "V", "Feast of Winter Veil (holiday vendors)" },
+        ["greenwinterclothes"] = { "TL", "V", "Feast of Winter Veil (holiday vendors)" },
+        ["redwinterclothes"] = { "TL", "V", "Feast of Winter Veil (holiday vendors)" },
+    }
+    local AD = "Argent Dawn reputation: Craftsman Wilhelm, Light's Hope Chapel (Eastern Plaguelands); crafted with Frozen Runes"
+    for _, k in ipairs({ "icyscalebracers", "icyscalebreastplate", "icyscalegauntlets", "polarbracers", "polargloves",
+        "polartunic", "glacialcloak", "glacialgloves", "glacialvest", "glacialwrists" }) do
+        add[k] = { k:find("^glacial") and "TL" or "LW", "V", AD }
+    end
+    for k, v in pairs(add) do ns.SourceData[k] = ns.SourceData[k] or v end
+end

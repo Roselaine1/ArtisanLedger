@@ -211,6 +211,13 @@ local D = {
     ["Raw Spotted Yellowtail"] = { "FISH", "Coastal water: Tanaris, Feralas, Stranglethorn", "Fishing" },
     ["Raw Whitescale Salmon"] = { "FISH", "Inland water: Winterspring, Felwood, Western Plaguelands", "Fishing" },
     ["Raw Sunscale Salmon"] = { "FISH", "Inland water: Winterspring, Western Plaguelands", "Fishing" },
+    ["Raw Glossy Mightfish"] = { "FISH", "Coastal water: Stranglethorn, Feralas, Tanaris", "Fishing (daytime)" },
+    ["Raw Summer Bass"] = { "FISH", "Coastal water: Feralas, Azshara, Tanaris", "Fishing (in summer)" },
+    ["Raw Nightfin Snapper"] = { "FISH", "Inland water: Feralas, Western Plaguelands, Felwood", "Fishing (at night)" },
+    ["Raw Redgill"] = { "FISH", "Inland water: The Hinterlands, Feralas, Felwood", "Fishing" },
+    ["Large Raw Mightfish"] = { "FISH", "Coastal water: Tanaris, Feralas, Azshara", "Fishing" },
+    ["Darkclaw Lobster"] = { "FISH", "Coastal water: Azshara, Feralas, The Hinterlands", "Fishing" },
+    ["Plated Armorfish"] = { "FISH", "Coastal water: Azshara, Feralas, The Hinterlands", "Fishing" },
     ["Clam Meat"] = { "MEAT", "Coasts everywhere", "From clams" },
     ["Tender Wolf Meat"] = { "MEAT", "Ashenvale, Hillsbrad, Alterac Mountains", "Wolves level 25-40" },
     ["Heavy Kodo Meat"] = { "MEAT", "Desolace, Thousand Needles", "Kodos" },
@@ -306,6 +313,11 @@ function Mat:Info(itemID, name)
     if row then
         local how = self.HOW[row[1]]
         info.how, info.label, info.group, info.where, info.detail = row[1], how.label, how.group, row[2], row[3]
+    elseif ns.ForeverDB and ns.ForeverDB.mats[itemID] then
+        local m = ns.ForeverDB.mats[itemID]
+        local how = self.HOW[m[1]] or self.HOW.DROP
+        info.how, info.label, info.group, info.where = m[1], how.label, how.group, m[2]
+        info.detail = "From ForeverDB"
     elseif ns.Prices:VendorBuy(itemID) or (ns.Prices.VENDOR_REAGENTS and ns.Prices.VENDOR_REAGENTS[itemID]) then
         info.how, info.label, info.group, info.where = "VENDOR", "Vendor", "Vendor supplies", "Sold by vendors (you've seen its price)"
     else

@@ -12,6 +12,13 @@ Your settings and character data live in `WTF\...\SavedVariables`, not in this f
 
 Without GitHub Desktop: download `ArtisanLedger-v….zip` from the [latest release](https://github.com/Roselaine1/ArtisanLedger/releases/latest) and unzip it so the `ArtisanLedger` folder lands in `_forever_\Interface\AddOns`.
 
+## What's new in 2.10.0: Artisan's Tier planner, ForeverDB sources, alts fixed
+
+- **Artisan's Tier planner.** A **Tier** tab appears for Leatherworkers, Tailors and Blacksmiths. It lists every Guardians of Hyjal piece you can make, ready ones first, with your essence against what each needs (pattern + craft) and a one-word status (Craft, Buy + craft, the standing you still need, essence or materials short). Pick a piece for the plan: your standing against what the pattern needs, Malleable Essence of Nature you have / need, exactly what's still to get (essence from disenchanting Hyjal Summit and Barrow Deeps loot; other materials with the cost to buy them or where to farm them), and the wear limit (one piece, a second with the Rousing Seed Pod at Revered).
+- **Recipe sources from ForeverDB.** Recipes with no known source went from about 460 to under 100 on your characters: the ledger now carries where each pattern comes from (vendors with coordinates, drops, quests, containers, trainers) from ForeverDB, the shared Forever database. The researched list still comes first; where ForeverDB knows another way, the tooltip adds it. 57 recipes whose materials don't exist in Forever are marked "Not in game".
+- **Materials: where to find 114 more,** from ForeverDB (meats, fangs, venom sacs, mojo, Blood of the Mountain and the like), plus the 225+ fish (Mightfish, Redgill, Nightfin, Summer Bass, Darkclaw Lobster, Plated Armorfish).
+- **Alts with the same first name no longer share one record.** Forever has no realm names and two-part names, so Rose Laine and Rose Elaine were both saved as "Rose" and overwrote each other. Characters are now kept apart by their character ID, and lists show the full name when the game gives it. Log in on each character once and open each profession once to fill them back in.
+
 ## What's new in 2.9.1: December 9 update
 
 - **After a game update, the ledger tells you what to refresh.** Each profession remembers which game build it was read on; when the game updates, the bottom of the ledger says "Game updated: open Leatherworking to refresh" until you open it once. The December 8 hotfix made many reputation recipes cheaper to craft, so this matters now: open each crafting profession once and the costs and profits catch up.

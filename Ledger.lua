@@ -21,6 +21,8 @@ local FILTERS = {
     { key = "learn", label = "To learn", tip = "Recipes you don't know yet, with where to get them" },
     { key = "short", label = "Missing mats", w = 100, tip = "Recipes you know but can't make right now" },
     { key = "level", label = "Level up", w = 80, tip = "The cheapest route to a skill level: what to craft, how many, where to learn it, and what it costs" },
+    { key = "tier", label = "Tier", w = 50, tip = "Artisan's Tier planner: your Guardians of Hyjal standing, the essence each piece costs, and what's still to farm or buy",
+        show = function() return ns.Tier:Relevant() end },
 }
 local FILTER_W = { profit = 84, known = 80, learn = 76 }
 
@@ -189,7 +191,14 @@ end
 
 function L:ListData()
     local out = {}
-    if state.filter == "level" then
+    if state.filter == "tier" then
+        for _, plan in ipairs(ns.Tier:List(state.prof)) do
+            if matchesRecipe(plan.rec) then
+                out[#out + 1] = { tier = true, plan = plan, id = plan.id, rec = plan.rec, learn = not plan.known }
+            end
+        end
+        return out
+    elseif state.filter == "level" then
         local g = self:Guide()
         for _, st in ipairs(g and g.steps or {}) do
             if st.train then
@@ -357,6 +366,7 @@ function L:Build()
         local w = math.max(60, math.floor((b.label:GetStringWidth() or 60) + 22))
         if w > 200 then w = fl.w or FILTER_W[fl.key] or 90 end -- (no real font metrics)
         b:SetWidth(w)
+        b.naturalW = w
         b:SetPoint("TOPLEFT", fx, -90)
         fx = fx + w + 2
         b:SetScript("OnClick", function() state.filter = fl.key state.offset = 0 L:Refresh() end)
@@ -995,7 +1005,11 @@ function L:FillDetail()
     end
     self.nMats = math.max(1, n)
     self:LayoutDetail(learn)
-    if learn then
+    local tierPlan = ns.Tier:Plan(sel.id)
+    d.learnSec.label:SetText(tierPlan and "Artisan's Tier plan" or "Where to learn it")
+    if learn and tierPlan then
+        d.learnText:SetText(table.concat(ns.Tier:Lines(tierPlan), "\n"))
+    elseif learn then
         local lines = {}
         local repEntry = ns.Rep:Lookup(rec.n)
         if repEntry then
@@ -1021,6 +1035,13 @@ function L:FillDetail()
             { "Profit per craft", ns.Profit(est.profit) .. ((can > 1 and est.profit) and ("   |cff9a9a9aall " .. can .. ":|r " .. ns.Profit(est.profit * can)) or "") },
         }
         local supply = rec.out and ns.Market:SupplyText(rec.out)
+        if tierPlan then
+            -- an Artisan's Tier piece: essence and the wear limit matter more than the market
+            rows[2] = { "Malleable Essence", ((tierPlan.essShort == 0) and ns.GoodHex() or "|cffff9933") .. tierPlan.essHave .. "|r / " .. tierPlan.essNeed
+                .. (tierPlan.essShort > 0 and ("  |cff9a9a9a" .. ns.Tier.ESSENCE_HOW .. "|r") or "") }
+            rows[3] = { "Wear limit", "1 piece; 2 with the Rousing Seed Pod (Revered)" .. (tierPlan.secondSlot and ("  " .. ns.Good("you're Revered")) or "") }
+            supply = nil
+        end
         if supply then rows[#rows + 1] = { "Market", supply } end
         local real = rec.out and ns.Market:RealProfit(rec.out)
         if real then
@@ -1359,6 +1380,22 @@ function L:Refresh(keep)
         f.skillBar:SetValue(p.skill or 0)
         f.skillBar.text:SetText((p.name or "") .. "  " .. (p.skill or "?") .. " / " .. (p.max or "?"))
     end
+    -- filter tabs: the Tier tab only for professions that have Artisan's Tier pieces
+    local shown, total = {}, 0
+    for i, b in ipairs(f.filters) do
+        local fl = FILTERS[i]
+        local vis = not fl.show or fl.show()
+        if not vis and state.filter == b.key then state.filter = "profit" end
+        b:SetShown(vis)
+        if vis then shown[#shown + 1] = b total = total + (b.naturalW or b:GetWidth() or 80) end
+    end
+    local scale = math.min(1, (LIST_W - 2 * (#shown - 1)) / math.max(1, total))
+    local fx = PAD
+    for _, b in ipairs(shown) do
+        local w = math.floor((b.naturalW or b:GetWidth() or 80) * scale)
+        b:SetWidth(w) b:ClearAllPoints() b:SetPoint("TOPLEFT", fx, -90)
+        fx = fx + w + 2
+    end
     for _, b in ipairs(f.filters) do b.selected = state.filter == b.key ns.UI:StyleButton(b) end
 
     -- left list
@@ -1367,11 +1404,12 @@ function L:Refresh(keep)
     local maxOff = math.max(0, #data - self.listRows)
     state.offset = math.min(state.offset, maxOff)
     local lvl = state.filter == "level"
-    f.hName.t:SetText(lvl and "Route" or "Recipe")
-    f.hMake.t:SetText(lvl and "Skill" or state.filter == "learn" and "From" or "Make")
-    f.hProfit.t:SetText(lvl and "Cost" or state.filter == "learn" and "If learned" or "Profit")
+    local tier = state.filter == "tier"
+    f.hName.t:SetText(lvl and "Route" or tier and "Artisan's Tier piece" or "Recipe")
+    f.hMake.t:SetText(lvl and "Skill" or tier and "Status" or state.filter == "learn" and "From" or "Make")
+    f.hProfit.t:SetText(lvl and "Cost" or tier and "Essence" or state.filter == "learn" and "If learned" or "Profit")
     -- Level up needs a wider skill column ("285-300"); others keep the profit column wide
-    local w1, w2 = (lvl and 84 or 96), (lvl and 68 or 56)
+    local w1, w2 = (lvl and 84 or tier and 64 or 96), (lvl and 68 or tier and 80 or 56)
     local nameRight = -(8 + w2 + 8 + w1 + 8)
     for i = 1, self.listRows do
         local r = f.list[i]
@@ -1405,6 +1443,16 @@ function L:Refresh(keep)
                 r.cols[2]:SetText((st.current and ns.GoodHex() or "|cffc8c8c8") .. st.from .. "-" .. st.to .. "|r")
             end
             local isSel = e.id and state.selected and state.selected.id == e.id
+            r.sel:SetShown(isSel and true or false) r.edge:SetShown(isSel and true or false)
+            r:Show()
+        elseif e and e.tier then
+            stripe(r, i)
+            setIcon(r, e.rec.out, e.rec.icon)
+            local pl = e.plan
+            r.name:SetText(qualityName(e.rec.out, e.rec.n) .. (not state.prof and e.rec.prof and ns.Tier.PROFS[e.rec.prof] and (" |cff777777" .. ns.Tier.PROFS[e.rec.prof] .. "|r") or ""))
+            r.cols[1]:SetText((pl.essShort == 0 and ns.GoodHex() or "|cffff9933") .. pl.essHave .. "|r|cff9a9a9a/" .. pl.essNeed .. "|r")
+            r.cols[2]:SetText(ns.Tier:StatusText(pl))
+            local isSel = state.selected and state.selected.id == e.id
             r.sel:SetShown(isSel and true or false) r.edge:SetShown(isSel and true or false)
             r:Show()
         elseif e then
