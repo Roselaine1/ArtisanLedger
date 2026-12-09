@@ -457,3 +457,7 @@ Themes: human, dwarf, night elf, gnome, orc, undead, tauren, troll, and Skyborne
 ### For the developer: releasing
 
 Just push to `main`. Any push that changes the addon publishes a new release by itself and bumps the last number of `## Version:` (for example 2.3.0 to 2.3.1); change the version yourself for bigger jumps. Pushes that only touch the README, tests or tools release nothing, and `[skip release]` in a commit message holds that push back. GitHub Desktop users get it on their next Pull.
+
+## License
+
+Artisan Ledger is free software under the GNU General Public License v3.0 (see `LICENSE`). `ForeverDBData.lua` is generated from [ForeverDB](https://github.com/foreverfraddons/forever-db), also GPL-3.0, which merges QuestieDB, VMaNGOS, cMaNGOS, pfQuest, AllTheThings, LegacyForever and players' in-game recordings.
