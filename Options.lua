@@ -372,8 +372,14 @@ function O:Build()
     y = y - 30
     checkbox(pg, "Find deals in each scan (under vendor price, or cheap materials)", x, y,
         function() return S().deals ~= false end, function(v) S().deals = v end,
-        "After each scan: anything listed for less than a vendor pays, vendor materials listed under the vendor's price, and materials your recipes use at 70% or less of their usual price. They go in the shopper; Buy, or the \"Buy next deal\" key (Key Bindings > AddOns > Artisan Ledger), grabs them. The live price is checked first, and nothing is bought above the deal's limit.")
-    y = y - 30
+        "After each scan: anything listed for less than a vendor pays, vendor materials listed under the vendor's price, and materials your recipes use well under their usual price (the limits below). They go in the shopper; Buy, or the \"Buy next deal\" key (Key Bindings > AddOns > Artisan Ledger), grabs them. The live price is checked first, and nothing is bought above the deal's limit.")
+    y = y - 34
+    local pct = function(v) return math.floor(v) .. "%" end
+    slider(pg, "Vendor deals: pay at most (of what vendors pay)", x, y, 50, 99, 1,
+        function() return S().dealVendorPct or 95 end, function(v) S().dealVendorPct = v end, pct)
+    slider(pg, "Cheap materials: at most (of usual price)", x + 270, y, 30, 95, 5,
+        function() return S().dealCheapPct or 70 end, function(v) S().dealCheapPct = v end, pct)
+    y = y - 46
     local resetLogBtn = ns.UI.Button(pg, "Clear craft history...", BW, 24)
     resetLogBtn:SetPoint("TOPLEFT", x, y)
     resetLogBtn:SetScript("OnClick", function()

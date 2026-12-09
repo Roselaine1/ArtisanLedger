@@ -1909,6 +1909,7 @@ do
         [9962] = { { 400, 20 }, { 1000, 50 } },            -- usual 10s, 20 at 4s: saves 120s
         [9963] = { { 900, 5 } },                           -- nothing special
     }
+    ns.db.settings.dealVendorPct = 99 ns.db.settings.dealCheapPct = 70
     local found = D:Find(buckets, {})
     local by = {} for _, d in ipairs(found) do by[d.id] = d end
     eq(by[9961] and by[9961].kind, "vendor", "under vendor price found")
@@ -1923,7 +1924,7 @@ do
     local printed = {}
     local oldPrint = ns.Print ns.Print = function(m) printed[#printed + 1] = m end
     fire("AUCTION_HOUSE_SHOW")
-    ns.db.settings.deals = true -- (earlier tests click every option)
+    ns.db.settings.deals = true ns.db.settings.dealVendorPct = 99 ns.db.settings.dealCheapPct = 70 -- (earlier tests click every option)
     D:OnScan(buckets, { [9961] = "Vendor Trash Gem", [9962] = "Deal Leather" }, {})
     eq(#printed, 1, "one chat line") eq(printed[1]:find("2 deals", 1, true) ~= nil, true, "says how many")
     D:OnScan(buckets, {}, {})
@@ -1961,6 +1962,69 @@ do
     eq(cancelled, true, "over the limit: cancelled")
     eq(confirmed, nil, "and not bought")
     eq(D:Get(9962), nil, "that deal is dropped")
+    fire("AUCTION_HOUSE_CLOSED")
+    D:Set({})
+end
+
+-- ===== 2.12.1: one press per purchase, best gold-per-press first
+do
+    local Shop, D = ns.Shopping, ns.Deals
+    Shop:Clear()
+    ns.db.settings.deals = true ns.db.settings.dealVendorPct = 95
+    Enum = Enum or {}
+    Enum.ItemCommodityStatus = { Unknown = 0, Item = 1, Commodity = 2 }
+    itemDB[9971] = { "Vendor Ring", 2000 }   -- vendors pay 20s; sold as separate listings
+    itemDB[9972] = { "Vendor Ore", 100 }     -- vendors pay 1s; a material (one purchase)
+    C_AuctionHouse.GetItemCommodityStatus = function(id) return id == 9971 and 1 or 2 end
+    local buckets = {
+        [9971] = { { 1000, 1 }, { 1200, 1 }, { 1500, 1 }, { 5000, 1 } }, -- 3 under 19s: +27s in 3 presses
+        [9972] = { { 50, 200 } },                                         -- +100s in 1 press
+    }
+    local found = D:Find(buckets, {})
+    eq(found[1].id, 9972, "most gold per press first")
+    local ring
+    for _, d in ipairs(found) do if d.id == 9971 then ring = d end end
+    eq(ring.presses, 3, "one press per separate listing")
+    eq(ring.limit, 1900, "the limit you set: 95% of what vendors pay")
+    D:Set(found)
+    -- the ring: every listing under the limit, one press each, no new search between them
+    local bids, searched = {}, 0
+    C_AuctionHouse.SendSearchQuery = function() searched = searched + 1 end
+    C_AuctionHouse.PlaceBid = function(id, amount) bids[#bids + 1] = id end
+    local results = {
+        { auctionID = 1, buyoutAmount = 1000, quantity = 1 }, { auctionID = 2, buyoutAmount = 1200, quantity = 1 },
+        { auctionID = 3, buyoutAmount = 1500, quantity = 1 }, { auctionID = 4, buyoutAmount = 5000, quantity = 1 },
+    }
+    C_AuctionHouse.GetNumItemSearchResults = function() return #results end
+    C_AuctionHouse.GetItemSearchResultInfo = function(_, i) return results[i] end
+    fire("AUCTION_HOUSE_SHOW")
+    Shop:Select(9971)
+    fire("ITEM_SEARCH_RESULTS_UPDATED", { itemID = 9971 })
+    local before = searched
+    for i = 1, 3 do
+        ArtisanLedger_BuyNext()
+        fire("AUCTION_HOUSE_PURCHASE_COMPLETED")
+        if i < 3 then eq(searched, before, "no new search between listings") end
+    end
+    eq(#bids, 3, "three presses, three listings")
+    eq(bids[1] .. bids[2] .. bids[3], "123", "cheapest first, never the one over the limit")
+    eq(searched, before + 1, "then straight on to the next deal")
+    -- the ore: the price is asked as soon as results are in, so the one press buys
+    local started, confirmed
+    C_AuctionHouse.StartCommoditiesPurchase = function(id, q) started = { id, q } end
+    C_AuctionHouse.ConfirmCommoditiesPurchase = function(id, q) confirmed = { id, q } end
+    local live = { [9972] = { { unitPrice = 50, quantity = 200 } } }
+    C_AuctionHouse.GetNumCommoditySearchResults = function(id) return #(live[id] or {}) end
+    C_AuctionHouse.GetCommoditySearchResultInfo = function(id, i) return live[id][i] end
+    local oldAfter = C_Timer.After
+    C_Timer.After = function() end -- time stands still: the quote stays pending
+    Shop:Select(9972)
+    fire("COMMODITY_SEARCH_RESULTS_UPDATED", 9972)
+    eq(started and started[2], 200, "price asked without a press")
+    fire("COMMODITY_PRICE_UPDATED", 50, 10000)
+    ArtisanLedger_BuyNext()
+    eq(confirmed and confirmed[2], 200, "one press buys them")
+    C_Timer.After = oldAfter
     fire("AUCTION_HOUSE_CLOSED")
     D:Set({})
 end

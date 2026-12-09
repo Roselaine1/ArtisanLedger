@@ -285,20 +285,44 @@ local function onCommodityResults(itemID)
     cur.result = { kind = "commodity", rows = rows, available = avail }
     cur.state = #rows > 0 and "ready" or "none"
     Shop:UpdatePanel()
+    -- get the exact price straight away, so your one press confirms
+    if cur.state == "ready" then Shop:PreQuote() end
+end
+
+-- Asking for the price needs no key press; only confirming does. So the shopper asks as soon as the
+-- results are in, and your next press is the purchase. If the game wants a press for the asking
+-- too, nothing comes back: then the button simply asks first.
+function Shop:PreQuote()
+    if not (ahOpen and cur.result and cur.result.kind == "commodity") then return end
+    local e = cur.id and self:Entry(cur.id)
+    if not (e and e.buy > 0) then return end
+    local id = cur.id
+    self:Buy()
+    if cur.state == "quoting" then
+        C_Timer.After(3, function()
+            if cur.id == id and cur.state == "quoting" then cur.state = "ready" Shop:UpdatePanel() end
+        end)
+    end
 end
 
 local function onItemResults(itemKey)
     if not (itemKey and itemKey.itemID == cur.id) or not C_AuctionHouse.GetNumItemSearchResults then return end
     local n = C_AuctionHouse.GetNumItemSearchResults(itemKey) or 0
-    local best
+    local list = {}
     for i = 1, math.min(n, 100) do
         local r = C_AuctionHouse.GetItemSearchResultInfo(itemKey, i)
         if r and r.buyoutAmount and r.buyoutAmount > 0 and not r.containsOwnerItem then
             local unit = r.buyoutAmount / math.max(1, r.quantity or 1)
-            if not best or unit < best.unit then best = { unit = unit, qty = r.quantity or 1, auctionID = r.auctionID, buyout = r.buyoutAmount } end
+            list[#list + 1] = { unit = unit, qty = r.quantity or 1, auctionID = r.auctionID, buyout = r.buyoutAmount }
         end
     end
-    cur.result = { kind = "item", best = best, available = best and best.qty or 0 }
+    table.sort(list, function(a, b) return a.unit < b.unit end)
+    -- a deal keeps every listing under its limit: one press each, no new search in between
+    local e = Shop:Entry(itemKey.itemID)
+    local queue = {}
+    for _, b in ipairs(list) do if not (e and e.maxUnit) or b.unit <= e.maxUnit then queue[#queue + 1] = b end end
+    local best = list[1]
+    cur.result = { kind = "item", best = best, queue = queue, available = best and best.qty or 0 }
     cur.state = best and "ready" or "none"
     Shop:UpdatePanel()
 end
@@ -310,11 +334,14 @@ function Shop:Buy()
     if cur.result.kind == "item" then
         local b = cur.result.best
         if not b then return end
-        if e.maxUnit and b.unit > e.maxUnit then
-            ns.Print("That deal is gone: the cheapest one is now " .. ns.Money(b.unit, true) .. ".")
-            ns.Deals:Drop(cur.id) return Shop:Skip()
+        if e.maxUnit then
+            b = cur.result.queue and cur.result.queue[1]
+            if not b then
+                ns.Print("That deal is gone: nothing is left under " .. ns.Money(e.maxUnit, true) .. ".")
+                ns.Deals:Drop(cur.id) return Shop:Skip()
+            end
         end
-        cur.lastQty = b.qty
+        cur.lastQty, cur.lastBid = b.qty, b
         if GetMoney and GetMoney() < b.buyout then ns.Print("Not enough gold for that auction.") return end
         cur.state = "buying"
         local ok = pcall(C_AuctionHouse.PlaceBid, b.auctionID, b.buyout)
@@ -353,6 +380,19 @@ end
 -- After buying, wait for the bags, then search again (still short) or move on (done)
 local function afterPurchase(ok)
     if ok and cur.id and ns.Deals and ns.Deals:Get(cur.id) then ns.Deals:Bought(cur.id, cur.lastQty) end
+    -- separate listings of a deal: straight on to the next one under the limit
+    local q = cur.result and cur.result.queue
+    if cur.lastBid and q then
+        for i, b in ipairs(q) do if b == cur.lastBid then table.remove(q, i) break end end
+        cur.lastBid = nil
+        local e = cur.id and Shop:Entry(cur.id)
+        if e and e.maxUnit and e.buy > 0 and q[1] then
+            cur.result.best, cur.result.available = q[1], q[1].qty
+            cur.state = "ready"
+            Shop:UpdatePanel()
+            return
+        end
+    end
     cur.state = ok and "bought" or "ready"
     Shop:UpdatePanel()
     C_Timer.After(1, function()
@@ -557,7 +597,8 @@ function Shop:UpdatePanel()
     local list, total, toBuy = self:Needs()
     local nDeals = ns.Deals and #ns.Deals.list or 0
     p.sum:SetText((toBuy > 0 and (toBuy .. " to buy, about " .. M(total)) or ns.Good("All bought!"))
-        .. (nDeals > 0 and ("   " .. ns.Good(nDeals .. " deal" .. (nDeals == 1 and "" or "s"))) or ""))
+        .. (nDeals > 0 and ("   " .. ns.Good(nDeals .. " deal" .. (nDeals == 1 and "" or "s") .. ": +" .. ns.Money((ns.Deals:Totals()), true, true)
+            .. " in " .. select(2, ns.Deals:Totals()) .. " presses")) or ""))
 
     -- current item
     local e = cur.id and self:Entry(cur.id)
@@ -629,9 +670,22 @@ function Shop:UpdatePanel()
             if GetMoney and GetMoney() < tot then p.note:SetText("|cffff9933Not enough gold for all of them.|r") end
         elseif res and res.kind == "item" and res.best then
             local b = res.best
-            p.result:SetText(("%d for %s  |cff9a9a9a(cheapest listing)|r"):format(b.qty, M(b.buyout)))
-            p.note:SetText("Sold as separate listings: I buy them one at a time and search again.")
-            buttons("Buy " .. b.qty, true)
+            if e.maxUnit then
+                local q = res.queue or {}
+                b = q[1]
+                if b then
+                    p.result:SetText(("%d for %s  |cff9a9a9a(%d listing%s under the limit)|r"):format(b.qty, M(b.buyout), #q, #q == 1 and "" or "s"))
+                    p.note:SetText("One press per listing (the game's rule): I go straight to the next.")
+                    buttons("Buy " .. b.qty, true)
+                else
+                    p.result:SetText("|cffff9933Nothing left under the limit.|r")
+                    buttons("Buy", false)
+                end
+            else
+                p.result:SetText(("%d for %s  |cff9a9a9a(cheapest listing)|r"):format(b.qty, M(b.buyout)))
+                p.note:SetText("Sold as separate listings: I buy them one at a time and search again.")
+                buttons("Buy " .. b.qty, true)
+            end
         else
             p.result:SetText("")
             buttons("Buy", false)

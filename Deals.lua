@@ -8,7 +8,6 @@
 local _, ns = ...
 local Deals = ns.Module("Deals")
 
-Deals.CHEAP = 0.7        -- "cheap" means at most 70% of the usual price
 Deals.MIN_SAVING = 2000  -- and saves at least 20 silver on what's listed that cheap
 Deals.MIN_FLIP = 100     -- a vendor flip must clear at least 1 silver
 Deals.MAX_QTY = 200      -- never more than this many of one item per deal
@@ -18,7 +17,18 @@ local byID = {}  -- [itemID] = deal
 local alerted = {} -- [itemID] = limit we last told you about (no repeats each scan)
 
 function Deals:OnInit()
-    ns.db.settings.deals = ns.db.settings.deals ~= false
+    local S = ns.db.settings
+    S.deals = S.deals ~= false
+    S.dealVendorPct = S.dealVendorPct or 95 -- pay at most this % of what a vendor pays
+    S.dealCheapPct = S.dealCheapPct or 70   -- materials: at most this % of the usual price
+end
+
+local function isCommodity(itemID)
+    if C_AuctionHouse and C_AuctionHouse.GetItemCommodityStatus and Enum and Enum.ItemCommodityStatus then
+        local ok, st = pcall(C_AuctionHouse.GetItemCommodityStatus, itemID)
+        if ok and st == Enum.ItemCommodityStatus.Item then return false end
+    end
+    return true
 end
 
 local function sellPrice(itemID)
@@ -26,17 +36,17 @@ local function sellPrice(itemID)
     return sell
 end
 
--- Units listed at or under `limit`, and what buying all of them costs
+-- Units listed at or under `limit`, what buying all of them costs, the lowest price, and listings
 local function under(list, limit)
-    local qty, cost, low = 0, 0, nil
+    local qty, cost, low, n = 0, 0, nil, 0
     for _, b in ipairs(list) do
         if b[1] <= limit then
-            local n = b[2] or 1
-            qty, cost = qty + n, cost + b[1] * n
+            local c = b[2] or 1
+            qty, cost, n = qty + c, cost + b[1] * c, n + 1
         end
         if not low or b[1] < low then low = b[1] end
     end
-    return qty, cost, low
+    return qty, cost, low, n
 end
 
 -- The usual price, from before this scan: the 7-day average, else the last scan's price
@@ -55,7 +65,7 @@ function Deals:Find(buckets, prev)
         -- 1. less than a vendor pays you
         local sell = sellPrice(itemID)
         if sell and sell > 0 then
-            local limit = sell - 1
+            local limit = math.min(sell - 1, math.floor(sell * (ns.db.settings.dealVendorPct or 95) / 100))
             local qty, cost = under(list, limit)
             if qty > 0 then
                 qty = math.min(qty, self.MAX_QTY)
@@ -78,7 +88,7 @@ function Deals:Find(buckets, prev)
             else
                 local u = usual(itemID, prev)
                 if u and u > 0 then
-                    local limit = math.floor(u * self.CHEAP)
+                    local limit = math.floor(u * (ns.db.settings.dealCheapPct or 70) / 100)
                     local qty, cost = under(list, limit)
                     qty = math.min(qty, self.MAX_QTY)
                     if qty > 0 and u * qty - cost >= self.MIN_SAVING then
@@ -89,12 +99,20 @@ function Deals:Find(buckets, prev)
         end
         if deal then
             deal.id = itemID
-            local _, _, low = under(list, 0)
+            local _, _, low, listings = under(list, deal.limit)
             deal.low = low
+            -- presses it takes: one for a material (bought in one go), one per listing otherwise
+            deal.presses = isCommodity(itemID) and 1 or math.max(1, listings)
+            -- search, then confirm: a material costs two presses less the one the shopper saves you
+            deal.rate = deal.gain / deal.presses
             found[#found + 1] = deal
         end
     end
-    table.sort(found, function(a, b) return a.gain > b.gain end)
+    -- the best route: most gold per key press first
+    table.sort(found, function(a, b)
+        if a.rate ~= b.rate then return a.rate > b.rate end
+        return a.gain > b.gain
+    end)
     return found
 end
 
@@ -124,6 +142,13 @@ function Deals:Set(list)
 end
 
 function Deals:Get(itemID) return byID[itemID] end
+
+-- Everything on the route: total gain and presses
+function Deals:Totals()
+    local gain, presses = 0, 0
+    for _, d in ipairs(self.list) do gain, presses = gain + d.gain, presses + d.presses end
+    return gain, presses
+end
 
 -- Bought some: the deal shrinks, and goes when it's used up
 function Deals:Bought(itemID, qty)

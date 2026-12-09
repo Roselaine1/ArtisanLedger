@@ -12,6 +12,13 @@ Your settings and character data live in `WTF\...\SavedVariables`, not in this f
 
 Without GitHub Desktop: download `ArtisanLedger-v….zip` from the [latest release](https://github.com/Roselaine1/ArtisanLedger/releases/latest) and unzip it so the `ArtisanLedger` folder lands in `_forever_\Interface\AddOns`.
 
+## What's new in 2.13.0: one press per purchase, the best route first
+
+- **Your limits.** Options > prices: "Vendor deals: pay at most" (default 95% of what a vendor pays) and "Cheap materials: at most" (default 70% of the usual price). Nothing above them is ever bought.
+- **The route is ordered by gold per key press.** A material is one purchase however many you buy; gear and other single items are one purchase per listing. The shopper runs the deals worth the most per press first, and its header shows the whole route: "5 deals: +3g 40s in 9 presses".
+- **One press = one purchase.** The shopper asks the auction house for the exact price as soon as the search is back, so your press is the purchase itself (if the game insists on a press for the asking too, the button just asks first). Separate listings under the limit are bought one press each, cheapest first, with no new search in between, then it moves straight on to the next deal.
+- One press per purchase is the game's rule for every addon; the "Buy next" key (Key Bindings > AddOns > Artisan Ledger) makes that press anything you like, so you can hold your hand on one key and run the route.
+
 ## What's new in 2.12.0: deals
 
 - **Every auction house scan now looks for deals,** and tells you in chat (once per deal, with a sound):
