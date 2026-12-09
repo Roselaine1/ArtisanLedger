@@ -1706,6 +1706,23 @@ do
     eq(how("Black Dye"), "VENDOR", "Black Dye: vendor") eq(ns.Prices:IsVendorItem(2325) and true, true, "Black Dye is a vendor reagent")
 end
 
+-- ===== 2.9.1: game updates flag professions to re-read
+do
+    local build = "71346"
+    GetBuildInfo = function() return "1.60.1", build, "Dec 9 2026", 16001 end
+    local saved = ns.char.professions[165]
+    ns.char.professions[165] = { name = "Leatherworking", skill = 300, known = { [8401] = true }, build = "71139" }
+    local st = ns.Recipes:StaleProfessions()
+    eq(st[1], "Leatherworking", "read on an older build: needs a refresh")
+    ns.char.professions[165].build = build
+    eq(#ns.Recipes:StaleProfessions(), 0, "current build: nothing to refresh")
+    ns.char.professions[165].build = "71139"
+    ns.Ledger:Show() ns.Ledger:Refresh()
+    assert(_G.ArtisanLedgerMain.news.t:GetText():find("open Leatherworking"), "footer says what to open")
+    ns.char.professions[165] = saved
+    assert(ns.RepData.factions.trade.how:find("You're Hired"), "Trade Authority tip has the new quests")
+end
+
 -- ===== 2.2: auction scans shared with StealthCombatUI
 do
     fire("AUCTION_HOUSE_CLOSED")

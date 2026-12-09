@@ -104,6 +104,7 @@ function Recipes:Scan()
     p.skill = prof.skillLevel
     p.max = prof.maxSkillLevel
     p.t = time()
+    p.build = Recipes.GameBuild() -- recipes are re-read after a game update (see StaleProfessions)
     p.known = {}
     self:ResetMakers()
     p.unknown = {}
@@ -423,6 +424,26 @@ function Recipes:RequirementsText(recipeID)
         parts[#parts + 1] = "|cff9a9a9a" .. label .. "|r" .. col .. r.name .. (r.met == false and " (not here)" or "") .. "|r"
     end
     return "Needs: " .. table.concat(parts, ", "), allMet
+end
+
+-- The game's build number ("71346"); recipe costs and sources can change with each update
+function Recipes.GameBuild()
+    if not GetBuildInfo then return nil end
+    local _, build = GetBuildInfo()
+    return build
+end
+
+-- This character's crafting professions last read on an older game build: their materials,
+-- costs and sources may be out of date until the profession is opened again
+local GATHERING = { [182] = true, [186] = true, [393] = true, [356] = true }
+function Recipes:StaleProfessions()
+    local now, out = self.GameBuild(), {}
+    if not now then return out end
+    for id, p in pairs(ns.char and ns.char.professions or {}) do
+        if not GATHERING[id] and p.name and next(p.known or {}) and p.build ~= now then out[#out + 1] = p.name end
+    end
+    table.sort(out)
+    return out
 end
 
 function Recipes:FixProfessions(c, actual)

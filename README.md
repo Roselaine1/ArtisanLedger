@@ -12,6 +12,11 @@ Your settings and character data live in `WTF\...\SavedVariables`, not in this f
 
 Without GitHub Desktop: download `ArtisanLedger-v….zip` from the [latest release](https://github.com/Roselaine1/ArtisanLedger/releases/latest) and unzip it so the `ArtisanLedger` folder lands in `_forever_\Interface\AddOns`.
 
+## What's new in 2.9.1: December 9 update
+
+- **After a game update, the ledger tells you what to refresh.** Each profession remembers which game build it was read on; when the game updates, the bottom of the ledger says "Game updated: open Leatherworking to refresh" until you open it once. The December 8 hotfix made many reputation recipes cheaper to craft, so this matters now: open each crafting profession once and the costs and profits catch up.
+- **Trade Authority (Merchant's Favor) reputation tip updated** for the December 8 hotfix: one-time writs (+175 / +225 / +300), "You're Hired!" (+3,000, 25 Favor) and "Special Deliveries" (+4,000, 30 Favor).
+
 ## What's new in 2.9: Forever data refresh (December 6)
 
 - **Guardians of Hyjal: all 72 Artisan's Tier patterns** (Leatherworking, Tailoring, Blacksmithing) from Aisarra Nightmeadow in Mount Hyjal. They were listed as plain vendor patterns; they actually need Guardians of Hyjal reputation and cost Malleable Essence of Nature: 8 for the legs pattern (Friendly plus the quest "Friendly Advice"), 6 for the other slots (more reputation, then choose that slot's specialization). The essence comes from disenchanting Hyjal Summit and Barrow Deeps loot, so these open with the raids on December 9.

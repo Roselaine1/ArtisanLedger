@@ -409,8 +409,8 @@ function L:Build()
     f.health = text(f, 12) f.health:SetPoint("LEFT", f.foot, "RIGHT", 30, 0)
     -- price moves and cooldowns: one quiet line, details on hover
     f.news = CreateFrame("Button", nil, f)
-    f.news:SetSize(260, 20) f.news:SetPoint("LEFT", f.health, "RIGHT", 30, 0)
-    f.news.t = text(f.news, 12) f.news.t:SetPoint("LEFT")
+    f.news:SetSize(560, 20) f.news:SetPoint("LEFT", f.health, "RIGHT", 30, 0)
+    f.news.t = text(f.news, 12) f.news.t:SetPoint("LEFT") f.news.t:SetPoint("RIGHT") f.news.t:SetWordWrap(false)
     f.news:SetScript("OnEnter", function(self) L:NewsTooltip(self) end)
     f.news:SetScript("OnLeave", function() GameTooltip:Hide() end)
     f.hint = text(f, 11, "RIGHT") f.hint:SetPoint("BOTTOMRIGHT", -40, 20)
@@ -1182,6 +1182,12 @@ function L:NewsTooltip(owner)
             GameTooltip:AddDoubleLine(ns.Market:MoveText(m), ns.Money(m.old, true, true) .. " -> " .. ns.Money(m.new, true, true), 1, 1, 1, 0.8, 0.8, 0.8)
         end
     end
+    local stale = ns.Recipes:StaleProfessions()
+    if #stale > 0 then
+        if #moves > 0 then GameTooltip:AddLine(" ") end
+        GameTooltip:AddLine("The game was updated", 0.5, 0.8, 1)
+        GameTooltip:AddLine("Recipe materials, costs and sources can change with an update. Open each of these once and the ledger re-reads them: " .. table.concat(stale, ", ") .. ".", 1, 1, 1, true)
+    end
     local cds = ns.Market:Cooldowns()
     if #cds > 0 then
         if #moves > 0 then GameTooltip:AddLine(" ") end
@@ -1466,6 +1472,8 @@ function L:Refresh(keep)
     local bits = {}
     if moves > 0 then bits[#bits + 1] = "|cffff9933" .. moves .. (moves == 1 and " price move" or " price moves") .. "|r" end
     if ready > 0 then bits[#bits + 1] = ns.Good(ready .. (ready == 1 and " cooldown ready" or " cooldowns ready")) end
+    local stale = ns.Recipes:StaleProfessions()
+    if #stale > 0 then bits[#bits + 1] = "|cff80c8ffGame updated: open " .. table.concat(stale, ", ") .. " to refresh|r" end
     f.news.t:SetText(table.concat(bits, "   "))
     f.news:SetShown(#bits > 0)
 end
