@@ -31,7 +31,7 @@ local function rowFor(reqLevel)
     for _, r in ipairs(ROWS) do if reqLevel <= r[1] then return r end end
 end
 
--- Expected outcomes: list of { itemID, chance, avgQty }; nil if the item can't be disenchanted
+-- Expected outcomes: list of { itemID, chance, avgQty, minQty, maxQty }; nil if it can't be disenchanted
 function DE:Outcomes(itemID)
     local _, _, quality, ilvl, reqLevel, _, _, _, equipLoc, _, _, classID = (C_Item and C_Item.GetItemInfo or GetItemInfo)(itemID)
     if not quality then return nil, "loading" end
@@ -51,19 +51,19 @@ function DE:Outcomes(itemID)
         local dustChance = weapon and minor or main
         local essChance = weapon and main or minor
         local out = {
-            { r[2], dustChance, (r[3] + r[4]) / 2 },
-            { r[5], essChance, (r[6] + r[7]) / 2 },
+            { r[2], dustChance, (r[3] + r[4]) / 2, r[3], r[4] },
+            { r[5], essChance, (r[6] + r[7]) / 2, r[6], r[7] },
         }
-        if r[8] then out[#out + 1] = { r[8], shardChance, 1 } end
+        if r[8] then out[#out + 1] = { r[8], shardChance, 1, 1, 1 } end
         return out
     elseif quality == 3 then
         if not r[8] then return nil, "no data" end -- level 1-10 blues: not documented
-        if level > 50 then return { { LBRIL, 0.995, 1 }, { NEXUS, 0.005, 1 } } end
-        return { { r[8], 1, 1 } }
+        if level > 50 then return { { LBRIL, 0.995, 1, 1, 1 }, { NEXUS, 0.005, 1, 1, 1 } } end
+        return { { r[8], 1, 1, 1, 1 } }
     else
-        if level > 50 then return { { NEXUS, 1, 1 } } end
+        if level > 50 then return { { NEXUS, 1, 1, 1, 1 } } end
         if not r[8] then return nil, "no data" end
-        return { { r[8], 1, 3 }, estimate = true } -- epic shard counts aren't documented for Forever; Classic gave 2-4
+        return { { r[8], 1, 3, 2, 4 }, estimate = true } -- epic shard counts aren't documented for Forever; Classic gave 2-4
     end
 end
 
@@ -79,6 +79,79 @@ function DE:Value(itemID)
     end
     total = total * (1 - ns.db.settings.ahCut)
     return math.floor(total), missing, outs
+end
+
+-- Every result one disenchant can give, as { value (after the AH cut), chance }. Ranges like
+-- "2-5 dust" are spread evenly over 2, 3, 4 and 5. Returns nil if a material has no price.
+function DE:Distribution(itemID)
+    local outs = self:Outcomes(itemID)
+    if not outs then return nil end
+    local cut = 1 - ns.db.settings.ahCut
+    local dist = {}
+    for _, o in ipairs(outs) do
+        local p = ns.Prices:AH(o[1])
+        if not p then return nil end
+        local lo, hi = o[4] or o[3], o[5] or o[3]
+        local n = hi - lo + 1
+        for q = lo, hi do dist[#dist + 1] = { p * q * cut, o[2] / n } end
+    end
+    return dist
+end
+
+-- The odds that disenchanting beats `cost`, and the average value. For a craft making several
+-- items, pass the cost of one.
+function DE:Odds(itemID, cost)
+    local dist = self:Distribution(itemID)
+    if not dist then return nil end
+    local win, avg = 0, 0
+    for _, d in ipairs(dist) do
+        avg = avg + d[1] * d[2]
+        if d[1] >= cost then win = win + d[2] end
+    end
+    return math.min(1, win), math.floor(avg)
+end
+
+-- The most you can pay and still have even (50%) odds of profit
+function DE:EvenOddsPrice(itemID)
+    local dist = self:Distribution(itemID)
+    if not dist then return nil end
+    table.sort(dist, function(a, b) return a[1] > b[1] end)
+    local acc = 0
+    for _, d in ipairs(dist) do
+        acc = acc + d[2]
+        if acc >= 0.5 then return math.floor(d[1]) end
+    end
+end
+
+-- Enchanting skill needed to disenchant it (Classic rules, which Forever kept)
+function DE:SkillNeeded(itemID)
+    local _, _, quality, ilvl = (C_Item and C_Item.GetItemInfo or GetItemInfo)(itemID)
+    if not ilvl then return nil end
+    if quality == 4 then return ilvl <= 45 and 225 or 300 end
+    if ilvl <= 20 then return 1 end
+    if ilvl > 65 then return 300 end
+    return math.min(300, 25 * math.ceil((ilvl - 20) / 5))
+end
+
+-- Your best enchanter (any character): skill, name
+function DE:BestEnchanter()
+    local best, who = nil, nil
+    for _, c in pairs(ns.db.characters or {}) do
+        if type(c) == "table" then
+            for _, p in pairs(c.professions or {}) do
+                if p.name == "Enchanting" and (p.skill or 0) > (best or -1) then best, who = p.skill or 0, c end
+            end
+        end
+    end
+    return best, who
+end
+
+-- Can one of your characters disenchant it?
+function DE:CanDisenchant(itemID)
+    local skill, who = self:BestEnchanter()
+    local need = self:SkillNeeded(itemID)
+    if not (skill and need) then return false end
+    return skill >= need, who
 end
 
 function DE:IsEnchanter()

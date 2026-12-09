@@ -23,6 +23,8 @@ local FILTERS = {
     { key = "level", label = "Level up", w = 80, tip = "The cheapest route to a skill level: what to craft, how many, where to learn it, and what it costs" },
     { key = "tier", label = "Tier", w = 50, tip = "Artisan's Tier planner: your Guardians of Hyjal standing, the essence each piece costs, and what's still to farm or buy",
         show = function() return ns.Tier:Relevant() end },
+    { key = "de", label = "DE", w = 44, tip = "Crafts to disenchant: the odds that disenchanting beats what the materials cost, and the average profit. Shows when one of your characters is an enchanter.",
+        show = function() return ns.Disenchant:BestEnchanter() ~= nil end },
 }
 local FILTER_W = { profit = 84, known = 80, learn = 76 }
 
@@ -191,7 +193,30 @@ end
 
 function L:ListData()
     local out = {}
-    if state.filter == "tier" then
+    if state.filter == "de" then
+        local seen = {}
+        for _, u in ipairs(own(ns.Recipes.Known, ns.Recipes, state.prof)) do
+            local rec = u.rec
+            if rec.out and not seen[rec.out] and matchesRecipe(rec) then
+                seen[rec.out] = true
+                local est = ns.Recipes:Estimate(u.id)
+                if est and est.cost and ns.Disenchant:Outcomes(rec.out) then
+                    local each = est.cost / math.max(1, est.qty or 1)
+                    local odds, avg = ns.Disenchant:Odds(rec.out, each)
+                    if odds then
+                        local can = ns.Disenchant:CanDisenchant(rec.out)
+                        out[#out + 1] = { de = true, id = u.id, rec = rec, est = est, odds = odds, deAvg = avg,
+                            deProfit = math.floor((avg - each) * math.max(1, est.qty or 1)), canDE = can, can = canMake(rec), profName = u.profName }
+                    end
+                end
+            end
+        end
+        table.sort(out, function(a, b)
+            if a.odds ~= b.odds then return a.odds > b.odds end
+            return a.deProfit > b.deProfit
+        end)
+        return out
+    elseif state.filter == "tier" then
         for _, plan in ipairs(ns.Tier:List(state.prof)) do
             if matchesRecipe(plan.rec) then
                 out[#out + 1] = { tier = true, plan = plan, id = plan.id, rec = plan.rec, learn = not plan.known }
@@ -1046,6 +1071,15 @@ function L:FillDetail()
             rows[3] = { "Wear limit", "1 piece; 2 with the Rousing Seed Pod (Revered)" .. (tierPlan.secondSlot and ("  " .. ns.Good("you're Revered")) or "") }
             supply = nil
         end
+        -- disenchanting it, if one of your characters can
+        if rec.out and est.cost and #rows < 4 and ns.Disenchant:BestEnchanter() and ns.Disenchant:Outcomes(rec.out) then
+            local each = est.cost / math.max(1, est.qty or 1)
+            local odds, avg = ns.Disenchant:Odds(rec.out, each)
+            if odds then
+                rows[#rows + 1] = { "Disenchant it", "~" .. ns.Money(avg, false, true) .. " each   "
+                    .. ((odds >= 0.5) and ns.GoodHex() or "|cffff9933") .. math.floor(odds * 100 + 0.5) .. "% odds|r |cff9a9a9aof beating the cost|r" }
+            end
+        end
         if supply then
             local perDay, known = ns.Market:GoldPerDay(rec.out, est.profit)
             if known and perDay then supply = supply .. "   |cff9a9a9ayours:|r " .. ns.Good("~" .. ns.Money(perDay, true, true) .. " a day") end
@@ -1413,9 +1447,10 @@ function L:Refresh(keep)
     state.offset = math.min(state.offset, maxOff)
     local lvl = state.filter == "level"
     local tier = state.filter == "tier"
-    f.hName.t:SetText(lvl and "Route" or tier and "Artisan's Tier piece" or "Recipe")
-    f.hMake.t:SetText(lvl and "Skill" or tier and "Status" or state.filter == "learn" and "From" or "Make")
-    f.hProfit.t:SetText(lvl and "Cost" or tier and "Essence" or state.filter == "learn" and "If learned" or "Profit")
+    local de = state.filter == "de"
+    f.hName.t:SetText(lvl and "Route" or tier and "Artisan's Tier piece" or de and "Craft, then disenchant" or "Recipe")
+    f.hMake.t:SetText(lvl and "Skill" or tier and "Status" or de and "Odds" or state.filter == "learn" and "From" or "Make")
+    f.hProfit.t:SetText(lvl and "Cost" or tier and "Essence" or de and "Avg profit" or state.filter == "learn" and "If learned" or "Profit")
     -- Level up needs a wider skill column ("285-300"); others keep the profit column wide
     local w1, w2 = (lvl and 84 or tier and 64 or 96), (lvl and 68 or tier and 80 or 56)
     local nameRight = -(8 + w2 + 8 + w1 + 8)
@@ -1451,6 +1486,17 @@ function L:Refresh(keep)
                 r.cols[2]:SetText((st.current and ns.GoodHex() or "|cffc8c8c8") .. st.from .. "-" .. st.to .. "|r")
             end
             local isSel = e.id and state.selected and state.selected.id == e.id
+            r.sel:SetShown(isSel and true or false) r.edge:SetShown(isSel and true or false)
+            r:Show()
+        elseif e and e.de then
+            stripe(r, i)
+            setIcon(r, e.rec.out, e.rec.icon)
+            local need = not e.canDE and ns.Disenchant:SkillNeeded(e.rec.out)
+            r.name:SetText(qualityName(e.rec.out, e.rec.n) .. (need and (" |cffff9933(DE skill " .. need .. ")|r") or ""))
+            r.cols[1]:SetText(ns.Profit(e.deProfit, true))
+            local pct = math.floor(e.odds * 100 + 0.5)
+            r.cols[2]:SetText((pct >= 75 and ns.GoodHex() or pct >= 50 and "|cffffd100" or "|cffff9933") .. pct .. "%|r")
+            local isSel = state.selected and state.selected.id == e.id
             r.sel:SetShown(isSel and true or false) r.edge:SetShown(isSel and true or false)
             r:Show()
         elseif e and e.tier then

@@ -12,6 +12,13 @@ Your settings and character data live in `WTF\...\SavedVariables`, not in this f
 
 Without GitHub Desktop: download `ArtisanLedger-v….zip` from the [latest release](https://github.com/Roselaine1/ArtisanLedger/releases/latest) and unzip it so the `ArtisanLedger` folder lands in `_forever_\Interface\AddOns`.
 
+## What's new in 2.14.0: disenchanting for profit
+
+- **DE tab: crafts ranked by the odds that disenchanting them beats what they cost.** For every craft you know that can be disenchanted, the ledger works out each possible result (every dust, essence and shard amount, at its chance and today's auction price, after the cut), then shows the **odds** that one disenchant is worth more than the materials, and the **average profit**. Highest odds first. If your enchanter's skill is too low for an item, the row says which skill it needs. The tab shows when any of your characters has Enchanting.
+- **The recipe page says it too:** "Disenchant it: ~6s 46c each, 81% odds of beating the cost".
+- **Gear on the auction house to buy and disenchant.** Each scan now also finds weapons and armor listed for less than they disenchant for. A deal is only bought at or under your limit (Options: "Gear to disenchant: at most", default 80% of the average value) *and* never above the price where the odds of profit fall under 50%. They show in purple as "DE" in the shopper, one press per listing.
+- Disenchant results follow the Classic tables Forever uses (dust, essence and shard chances by level); the chances for epics are an estimate.
+
 ## What's new in 2.13.1: deals fixed (profit vs. savings)
 
 - **Only "flips" are profit.** A flip is an item listed for less than a vendor pays for it: buy it, vendor it, keep the difference. These show in green as "+gold".

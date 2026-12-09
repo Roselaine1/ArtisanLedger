@@ -380,6 +380,9 @@ function O:Build()
     slider(pg, "Cheap materials: at most (of usual price)", x + 270, y, 30, 95, 5,
         function() return S().dealCheapPct or 70 end, function(v) S().dealCheapPct = v end, pct)
     y = y - 46
+    slider(pg, "Gear to disenchant: at most (of its average value)", x, y, 40, 95, 5,
+        function() return S().dealDEPct or 80 end, function(v) S().dealDEPct = v end, pct)
+    y = y - 46
     local resetLogBtn = ns.UI.Button(pg, "Clear craft history...", BW, 24)
     resetLogBtn:SetPoint("TOPLEFT", x, y)
     resetLogBtn:SetScript("OnClick", function()

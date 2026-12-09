@@ -21,6 +21,7 @@ function Deals:OnInit()
     S.deals = S.deals ~= false
     S.dealVendorPct = S.dealVendorPct or 95 -- pay at most this % of what a vendor pays
     S.dealCheapPct = S.dealCheapPct or 70   -- materials: at most this % of the usual price
+    S.dealDEPct = S.dealDEPct or 80         -- gear to disenchant: at most this % of its average value
 end
 
 local function isCommodity(itemID)
@@ -82,6 +83,7 @@ function Deals:Find(buckets, prev)
     -- isn't saving anything
     local need = {}
     for _, e in ipairs((ns.Shopping:Needs())) do if e.buy > 0 then need[e.id] = e.buy end end
+    local canDE = ns.Disenchant and ns.Disenchant:BestEnchanter() ~= nil
     for itemID, list in pairs(buckets) do
         local deal
         -- 1. less than a vendor pays you
@@ -94,6 +96,26 @@ function Deals:Find(buckets, prev)
                 local gain = sell * qty - cost
                 if gain >= self.MIN_FLIP then
                     deal = { kind = "vendor", limit = limit, qty = qty, gain = gain, ref = sell }
+                end
+            end
+        end
+        -- 1b. gear one of your enchanters can disenchant for more than it costs
+        if not deal and canDE then
+            local ok = ns.Disenchant:CanDisenchant(itemID)
+            if ok then
+                local _, avg = ns.Disenchant:Odds(itemID, 0)
+                if avg and avg > 0 then
+                    -- your limit, and never above the price where the odds of profit drop under 50%
+                    local limit = math.min(math.floor(avg * (ns.db.settings.dealDEPct or 80) / 100),
+                        ns.Disenchant:EvenOddsPrice(itemID) or 0)
+                    local qty, cost = under(list, limit)
+                    qty = math.min(qty, self.MAX_QTY)
+                    if qty > 0 and avg * qty - cost >= self.MIN_FLIP then
+                        local odds = ns.Disenchant:Odds(itemID, limit)
+                        if odds and odds >= 0.5 then
+                            deal = { kind = "de", limit = limit, qty = qty, gain = math.floor(avg * qty - cost), ref = avg, odds = odds }
+                        end
+                    end
                 end
             end
         end
@@ -121,7 +143,7 @@ function Deals:Find(buckets, prev)
         end
         if deal then
             deal.id = itemID
-            deal.profit = deal.kind == "vendor" -- real money in; the others are money not spent
+            deal.profit = deal.kind == "vendor" or deal.kind == "de" -- real money in; the others are money not spent
             local _, _, low, listings = under(list, deal.limit)
             deal.low = low
             -- presses it takes: one for a material (bought in one go), one per listing otherwise
@@ -207,8 +229,11 @@ end
 -- Gone from the auction house (someone else bought it)
 function Deals:Drop(itemID) self:Bought(itemID, nil) end
 
-local WHY = { vendor = "vendors pay", under = "vendor price", cheap = "usually" }
+local WHY = { vendor = "vendors pay", under = "vendor price", cheap = "usually", de = "disenchants for ~" }
 function Deals:Why(d)
+    if d.kind == "de" then
+        return "disenchants for ~" .. ns.Money(d.ref, true, true) .. ", " .. math.floor((d.odds or 0) * 100 + 0.5) .. "% odds of profit"
+    end
     return WHY[d.kind] .. " " .. ns.Money(d.ref, true, true)
 end
 
@@ -216,7 +241,7 @@ function Deals:Short(d, name)
     name = name or ns.ItemInfo(d.id) or ("item " .. d.id)
     name = name or d.name or ns.ItemInfo(d.id) or ("item " .. d.id)
     return ("%s x%d at %s (%s), %s %s"):format(name, d.qty, ns.Money(d.low or d.limit, true, true), self:Why(d),
-        d.profit and "vendor it for +" or "saves", ns.Money(d.gain, true, true))
+        d.kind == "de" and "disenchant it for ~+" or d.profit and "vendor it for +" or "saves", ns.Money(d.gain, true, true))
 end
 
 -- The shopper's view of a deal: what to buy and the most to pay each

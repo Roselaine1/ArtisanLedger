@@ -77,6 +77,7 @@ local itemDB = { [2589] = { "Linen Cloth", 13 }, [2570] = { "Linen Shirt", 30 },
 C_Item = {
     GetItemInfo = function(id)
         local d = itemDB[id] if not d then return nil end
+        if d.info then return table.unpack(d.info) end
         return d[1], "|Hitem:" .. id .. "|h[" .. d[1] .. "]|h", 1, 1, 1, "", "", 20, "", 134400, d[2], 0, 0, 0
     end,
     GetItemCount = function() return 0 end,
@@ -2033,5 +2034,65 @@ do
     C_Timer.After = oldAfter
     fire("AUCTION_HOUSE_CLOSED")
     D:Set({})
+end
+
+-- ===== 2.14.0: disenchanting crafts and gear on the AH
+do
+    local DE, D, L, main = ns.Disenchant, ns.Deals, ns.Ledger, _G.ArtisanLedgerMain
+    -- a green level-30 cloak: 80% Soul Dust (2-5), 16% Lesser Mystic Essence (1-2), 4% Small Glowing Shard
+    local function gear(id, name, q, ilvl, req, sell)
+        itemDB[id] = { name, sell, info = { name, "|Hitem:" .. id .. "|h[" .. name .. "]|h", q, ilvl, req, "Armor", "Cloth", 1, "INVTYPE_CLOAK", 134400, sell, 4, 1, 0 } }
+    end
+    gear(9981, "Test Cloak", 2, 35, 30, 100)
+    ns.db.prices.ah[11083] = { unit = 100, t = now, n = 9 }   -- Soul Dust 1s
+    ns.db.prices.ah[11134] = { unit = 1000, t = now, n = 9 }  -- Lesser Mystic Essence 10s
+    ns.db.prices.ah[10998] = { unit = 1, t = now }
+    ns.db.prices.ah[11138] = { unit = 2000, t = now, n = 9 }  -- Small Glowing Shard 20s
+    ns.db.settings.ahCut = 0
+    local dist = DE:Distribution(9981)
+    local total = 0 for _, d in ipairs(dist) do total = total + d[2] end
+    eq(math.floor(total * 1000 + 0.5), 1000, "chances add up to 100%")
+    -- armor: 76% dust (avg 3.5 x 1s = 266), 20% essence (1.5 x 10s = 300), 4% shard (20s = 80) => 6s 46c
+    local odds, avg = DE:Odds(9981, 300)
+    eq(avg, 646, "average disenchant value")
+    -- beats 3s: dust 3, 4 or 5 (3/4 of 76%) + any essence (20%) + the shard (4%) = 81%
+    eq(math.floor(odds * 100 + 0.5), 81, "odds of beating the cost")
+    eq(DE:SkillNeeded(9981), 75, "item level 35 needs 75 skill")
+    -- an enchanter on the account
+    local ench = { name = "Enchanting", skill = 100, known = {}, unknown = {} }
+    ns.char.professions[333] = ench
+    eq(DE:BestEnchanter(), 100, "your enchanter")
+    eq(DE:CanDisenchant(9981), true, "can disenchant it")
+    -- the DE tab: a craft that makes the cloak
+    ns.db.recipes[9980] = { n = "Test Cloak", prof = 197, out = 9981, qmin = 1, r = { { id = 9953, q = 3 } } }
+    ns.db.prices.vendor[9953] = { unit = 100, t = now }
+    local savedTL = ns.char.professions[197]
+    ns.char.professions[197] = { name = "Tailoring", skill = 200, max = 225, known = { [9980] = true }, unknown = {} }
+    ns.PricesChanged()
+    L:Show()
+    L.state.filter = "de" L.state.prof = nil L.state.offset = 0 L.state.search = ""
+    local data = L:ListData()
+    local row for _, e in ipairs(data) do if e.id == 9980 then row = e end end
+    eq(row and math.floor(row.odds * 100 + 0.5), 81, "DE tab: odds the craft disenchants for more than 3s")
+    eq(row.deProfit, 346, "average profit 6s 46c - 3s")
+    L:Refresh()
+    eq(main.hMake.t:GetText(), "Odds", "odds column")
+    -- gear on the AH that disenchants for more than it costs
+    D:Set({})
+    ns.db.settings.deals = true ns.db.settings.dealDEPct = 80
+    local found = D:Find({ [9981] = { { 300, 1 }, { 450, 1 }, { 900, 1 } } }, {})
+    local d = found[1]
+    eq(d and d.kind, "de", "a disenchant deal")
+    eq(d.qty, 1, "only the one with even odds or better (at 4s 50c the odds are 24%)")
+    eq(d.profit, true, "real profit")
+    eq(d.gain, 646 - 300, "average gain")
+    eq(d.limit, 400, "limit: where the odds drop under 50%")
+    eq(d.odds >= 0.5, true, "and better than even odds")
+    ns.char.professions[333] = nil
+    found = D:Find({ [9981] = { { 300, 1 } } }, {})
+    eq(#found, 0, "no enchanter, no disenchant deals")
+    ns.char.professions[197] = savedTL
+    ns.db.settings.ahCut = 0.05
+    L.state.filter = "profit"
 end
 realPrint("ALL WIDGET TESTS PASSED\n")
