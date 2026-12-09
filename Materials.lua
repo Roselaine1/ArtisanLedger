@@ -356,11 +356,10 @@ end
 
 local reagentSet, reagentStamp
 local function isReagent(itemID)
-    -- rebuilt when the recipe list grows
-    local n = 0
-    for _ in pairs(ns.db.recipes) do n = n + 1 end
-    if not reagentSet or reagentStamp ~= n then
-        reagentSet, reagentStamp = {}, n
+    -- rebuilt when recipes (or prices) change
+    local v = ns.dataVersion or 0
+    if not reagentSet or reagentStamp ~= v then
+        reagentSet, reagentStamp = {}, v
         for _, rec in pairs(ns.db.recipes) do
             for _, r in ipairs(rec.r or {}) do reagentSet[r.id] = true end
         end

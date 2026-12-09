@@ -81,6 +81,7 @@ function Recipes:ReadRecipe(recipeID, profID)
         if src and src ~= "" then rec.src = src end
     end
     ns.db.recipes[recipeID] = rec
+    ns.PricesChanged()
     return rec, info.learned
 end
 
@@ -166,6 +167,14 @@ function Recipes:ResetMakers() makerCache = nil end
 
 -- What one unit of a material costs you: bought (your price, vendor or AH), or crafted by you if
 -- that's cheaper or there's no price to buy it. Returns copper, source, stale.
+-- Soulbound materials can't be bought or sold: you farm them, so they cost you nothing in gold
+local FARMED = { [274030] = true } -- Malleable Essence of Nature
+function Recipes.IsSoulbound(itemID)
+    if FARMED[itemID] then return true end
+    local _, _, _, _, _, bind = ns.ItemInfo(itemID)
+    return bind == 1
+end
+
 function Recipes:MaterialCost(itemID, depth, seen)
     local unit, src, stale = ns.Prices:ReagentCost(itemID)
     if src == "manual" or src == "vendor" then return unit, src, stale end
@@ -185,11 +194,32 @@ function Recipes:MaterialCost(itemID, depth, seen)
             end
         end
     end
+    if not unit and Recipes.IsSoulbound(itemID) then return 0, "farmed", false end
     return unit, src, stale
 end
 
+-- Estimates are cached: the list, overview and side panel ask for every recipe on each refresh.
+-- Anything that changes a price or a recipe calls ns.PricesChanged(); a minute's age refreshes them
+-- too (auction prices go stale with time).
+local cache, cacheT = {}, 0
+ns.dataVersion = 0
+function ns.PricesChanged() cache = {} ns.dataVersion = ns.dataVersion + 1 end
+Recipes.ClearEstimates = ns.PricesChanged
+
 -- Cost, value and profit of one craft at today's prices
 function Recipes:Estimate(recipeID, qtyOverride, depth, seen)
+    if qtyOverride or depth or self.noCache then return self:EstimateNow(recipeID, qtyOverride, depth, seen) end
+    local now = time()
+    if now - cacheT > 60 then cache, cacheT = {}, now end
+    local est = cache[recipeID]
+    if est == nil then
+        est = self:EstimateNow(recipeID) or false
+        cache[recipeID] = est
+    end
+    return est or nil
+end
+
+function Recipes:EstimateNow(recipeID, qtyOverride, depth, seen)
     local rec = ns.db.recipes[recipeID]
     if not rec then return end
     local est = { missing = {}, stale = false, cost = 0, parts = {} }
@@ -319,6 +349,7 @@ function Recipes:PurgePoisons()
         end
     end
     for rid in pairs(recipes) do ns.db.recipes[rid] = nil end
+    ns.PricesChanged()
     local P = ns.db.prices
     for iid in pairs(items) do
         P.ah[iid], P.vendor[iid], P.manual[iid], P.history[iid] = nil, nil, nil, nil

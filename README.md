@@ -12,6 +12,12 @@ Your settings and character data live in `WTF\...\SavedVariables`, not in this f
 
 Without GitHub Desktop: download `ArtisanLedger-v….zip` from the [latest release](https://github.com/Roselaine1/ArtisanLedger/releases/latest) and unzip it so the `ArtisanLedger` folder lands in `_forever_\Interface\AddOns`.
 
+## What's new in 2.11.0: faster, and ranked by gold a day
+
+- **Ranked by the gold a day it can bring, not just the margin.** "Best money now", what's worth learning and the side panel now multiply each craft's profit by what you can actually sell: a quarter of what sells on your AH each day (between one every four days and five a day), or one a day where there's no sales data yet, less if the market is slow or flooded. A 5g profit that sells twenty a day now beats a 20g profit nobody buys. Where the sales speed is known, the row shows "~Xg/day", and the recipe page's Market line says what's yours a day.
+- **Soulbound materials no longer hide the profit.** Materials you can't buy or sell (Malleable Essence of Nature and any soulbound item) count as farmed: no gold cost, labelled "soulbound: farm it". Recipes like the Artisan's Tier pieces show a profit again instead of "?".
+- **Faster.** Profit estimates are remembered until a price or recipe changes (or a minute passes), instead of being worked out again for every recipe on every refresh. With your 1,699 recipes that's about 25 ms saved on each refresh of the window, side panel and overview, which happen on every bag change and keystroke in search.
+
 ## What's new in 2.10.0: Artisan's Tier planner, ForeverDB sources, alts fixed
 
 - **Artisan's Tier planner.** A **Tier** tab appears for Leatherworkers, Tailors and Blacksmiths. It lists every Guardians of Hyjal piece you can make, ready ones first, with your essence against what each needs (pattern + craft) and a one-word status (Craft, Buy + craft, the standing you still need, essence or materials short). Pick a piece for the plan: your standing against what the pattern needs, Malleable Essence of Nature you have / need, exactly what's still to get (essence from disenchanting Hyjal Summit and Barrow Deeps loot; other materials with the cost to buy them or where to farm them), and the wear limit (one piece, a second with the Rousing Seed Pod at Revered).

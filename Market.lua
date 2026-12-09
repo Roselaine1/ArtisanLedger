@@ -72,6 +72,23 @@ function M:SellFactor(itemID)
     return (s.level == "flooded" and 0.25) or (s.level == "slow" and 0.6) or 1
 end
 
+-- How many you can expect to sell a day. Only a share of the market is yours (other sellers),
+-- so a quarter of what sells, at least one every four days and at most five a day. Without sales
+-- data, one a day, less when the market is slow or flooded.
+function M:DailyUnits(itemID)
+    local s = self:Supply(itemID)
+    if s and s.perDay then return math.max(0.25, math.min(5, s.perDay * 0.25)), true end
+    return self:SellFactor(itemID), false
+end
+
+-- Expected gold a day from crafting and selling this: profit x what you can sell
+function M:GoldPerDay(itemID, profit)
+    if not (profit and profit > 0) then return nil end
+    if not itemID then return profit, false end -- enchants: one customer a day, roughly
+    local units, known = self:DailyUnits(itemID)
+    return profit * units, known
+end
+
 -- One short line for tooltips and the recipe page
 function M:SupplyText(itemID)
     local s = self:Supply(itemID)

@@ -216,9 +216,11 @@ local function recordAH(itemID, unit, n)
     if not itemID or not unit or unit <= 0 then return end
     if isPoison(itemID) then return end
     ns.db.prices.ah[itemID] = { unit = math.floor(unit), t = time(), n = n or 1 }
+    if ns.PricesChanged then ns.PricesChanged() end
     recordHistory(itemID, unit)
     if ArtisanLedgerAPI then ArtisanLedgerAPI.PricesChanged() end
 end
+Prices.RecordAH = function(_, itemID, unit, n) return recordAH(itemID, unit, n) end
 
 -- Searches done in the normal AH window: commodities.
 -- Same "market" rule as the full scan: the price at the cheapest 20% of the listed quantity,
@@ -462,6 +464,7 @@ local function scanMerchant()
         local price, stack, extended = readMerchantItem(i)
         if itemID and price and price > 0 and not extended and not isPoison(itemID, true) then
             ns.db.prices.vendor[itemID] = { unit = price / math.max(stack or 1, 1), t = now }
+            if ns.PricesChanged then ns.PricesChanged() end
         end
     end
     if n > 0 and ArtisanLedgerAPI then ArtisanLedgerAPI.PricesChanged() end

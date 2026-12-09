@@ -155,6 +155,9 @@ local function eq(a, b, msg) if a ~= b then error(msg .. ": expected " .. tostri
 ns.db.recipes[9001] = { n = "Brawler's Leather Belt", prof = 165 }
 ns.db.recipes[9002] = { n = "Prowler's Leather Gloves", prof = 165, out = 2570, qmin = 1, r = { { id = 2589, q = 2 } } }
 ns.db.recipes[9003] = { n = "Wisdom of the Timbermaw", prof = 197 }
+-- these tests write prices and recipes straight into the saved tables, past the paths that clear
+-- the estimate cache, so the cache is off here (it has its own test at the end)
+ns.Recipes.noCache = true
 ns.char.professions[165] = { name = "Leatherworking", skill = 200, max = 225, known = { [9001] = true }, unknown = { [9002] = true } }
 ns.char.professions[197] = { name = "Tailoring", skill = 290, max = 300, known = {}, unknown = { [9003] = true } }
 
@@ -1856,5 +1859,37 @@ do
     ns.char.professions[165] = savedLW
     C_Item.GetItemCount = oldCount
     L.state.selected = nil
+end
+
+-- ===== 2.11.0: estimate cache, farmed materials, gold a day
+do
+    local R = ns.Recipes
+    R.noCache = nil
+    ns.PricesChanged()
+    ns.db.recipes[9951] = { n = "Cache Test", prof = 197, out = 9952, qmin = 1, r = { { id = 9953, q = 2 } } }
+    ns.db.prices.vendor[9953] = { unit = 100, t = now }
+    local a = R:Estimate(9951)
+    eq(R:Estimate(9951), a, "second call is served from the cache")
+    eq(a.cost, 200, "cost")
+    -- a price recorded through the addon clears the cache
+    ns.Prices:RecordAH(9952, 1000, 1)
+    local b = R:Estimate(9951)
+    eq(b ~= a, true, "price change clears the cache")
+    -- a soulbound material with no price counts as farmed, so the profit still shows
+    ns.db.recipes[9954] = { n = "Tier Thing", prof = 165, out = 9952, qmin = 1, r = { { id = 274030, q = 3 }, { id = 9953, q = 1 } } }
+    ns.PricesChanged()
+    local c = R:Estimate(9954)
+    eq(c.cost, 100, "essence costs no gold")
+    eq(c.parts[1].src, "farmed", "labelled farmed")
+    eq(c.profit ~= nil, true, "profit shows")
+    -- gold a day: profit x a quarter of daily sales (1 to 5 a day caps)
+    ns.db.supply[9952] = { q = 40, a = 10, t = now, rate = 8, rn = 2 }
+    local g, known = ns.Market:GoldPerDay(9952, 1000)
+    eq(known, true, "known from sales") eq(g, 2000, "8 sell a day, a quarter is yours: 2 x 1000")
+    ns.db.supply[9952] = nil
+    g, known = ns.Market:GoldPerDay(9952, 1000)
+    eq(known, false, "no sales data") eq(g, 1000, "one a day")
+    eq(ns.Market:GoldPerDay(nil, 500), 500, "enchants count one a day")
+    R.noCache = true
 end
 realPrint("ALL WIDGET TESTS PASSED\n")

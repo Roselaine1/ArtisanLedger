@@ -344,7 +344,7 @@ function O:Build()
     header(pg, "Auction prices", x, y) y = y - 34
     slider(pg, "Auction house cut", x, y, 0, 15, 0.5,
         function() return (S().ahCut or 0.05) * 100 end,
-        function(v) S().ahCut = v / 100 ns.UI:Refresh() end,
+        function(v) S().ahCut = v / 100 ns.PricesChanged() ns.UI:Refresh() end,
         function(v) return (v % 1 == 0 and tostring(math.floor(v)) or tostring(v)) .. "%" end)
     y = y - 46
     slider(pg, "Fade auction prices older than", x, y, 1, 30, 1,
@@ -514,7 +514,7 @@ function O:BuildEditor()
     local clear = ns.UI.Button(editor, "Use market price", 140, 22)
     clear:SetPoint("LEFT", save, "RIGHT", 8, 0)
     clear:SetScript("OnClick", function()
-        if targetKey() then ns.db.prices.manual[targetKey()] = nil setTarget(target) ns.UI:Refresh() end
+        if targetKey() then ns.db.prices.manual[targetKey()] = nil ns.PricesChanged() setTarget(target) ns.UI:Refresh() end
     end)
     y = y - 40
 
@@ -533,6 +533,7 @@ function O:BuildEditor()
         r.del:SetPoint("RIGHT", 0, 0)
         r.del:SetScript("OnClick", function()
             ns.db.prices.manual[r.key] = nil
+            ns.PricesChanged()
             if r.key == targetKey() then setTarget(target) end
             O:RefreshEditor() ns.UI:Refresh()
         end)
@@ -618,6 +619,7 @@ function O:SavePrice()
     local c = tonumber(editor.c:GetText()) or 0
     local total = g * 10000 + math.min(s, 99) * 100 + math.min(c, 99)
     ns.db.prices.manual[targetKey()] = total
+    ns.PricesChanged()
     for _, e in ipairs({ editor.g, editor.s, editor.c }) do e:ClearFocus() end
     O:RefreshEditor()
     ns.UI:Refresh()

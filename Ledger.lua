@@ -252,10 +252,11 @@ function L:BestNow(n)
         local est = rec.out and ns.Recipes:Estimate(u.id)
         if est and est.profit and est.profit > 0 and not seen[rec.out] then
             seen[rec.out] = true
-            list[#list + 1] = { id = u.id, rec = rec, est = est, can = canMake(rec), score = est.profit * ns.Market:SellFactor(rec.out) }
+            local perDay, known = ns.Market:GoldPerDay(rec.out, est.profit)
+            list[#list + 1] = { id = u.id, rec = rec, est = est, can = canMake(rec), score = perDay or 0, perDay = known and perDay or nil }
         end
     end
-    -- what you can make right now first, then by profit you can actually sell (flooded markets sink)
+    -- what you can make right now first, then by the gold a day it can bring (what sells, not just margin)
     table.sort(list, function(a, b)
         local ra, rb = a.can > 0, b.can > 0
         if ra ~= rb then return ra end
@@ -269,9 +270,12 @@ function L:WorthLearning(n)
     local list = {}
     for _, u in ipairs(own(ns.Recipes.Unlearned, ns.Recipes, state.prof)) do
         local est = u.rec.out and ns.Recipes:Estimate(u.id)
-        if est and est.profit and est.profit > 0 then list[#list + 1] = { id = u.id, rec = u.rec, est = est, learn = true } end
+        if est and est.profit and est.profit > 0 then
+            local perDay, known = ns.Market:GoldPerDay(u.rec.out, est.profit)
+            list[#list + 1] = { id = u.id, rec = u.rec, est = est, learn = true, score = perDay or 0, perDay = known and perDay or nil }
+        end
     end
-    table.sort(list, function(a, b) return a.est.profit > b.est.profit end)
+    table.sort(list, function(a, b) return a.score > b.score end)
     while #list > n do table.remove(list) end
     return list
 end
@@ -556,7 +560,7 @@ function L:FillOverview()
         r.e = e
         if e then
             setIcon(r, e.rec.out, e.rec.icon)
-            r.name:SetText(qualityName(e.rec.out, e.rec.n))
+            r.name:SetText(qualityName(e.rec.out, e.rec.n) .. (e.perDay and (" |cff9a9a9a~" .. ns.Money(e.perDay, true, true) .. "/day|r") or ""))
             r.cols[1]:SetText(ns.Profit(e.est.profit, true))
             r.cols[2]:SetText(e.can > 0 and ns.Good("x" .. e.can) or "|cff6f6f6f-|r")
             r:Show()
@@ -996,8 +1000,8 @@ function L:FillDetail()
             setIcon(r, part.id)
             r.name:SetText(name .. " |cffaaaaaax" .. part.q .. "|r")
             r.cols[1]:SetText((have >= part.q and ns.GoodHex() or "|cffff9933") .. have .. "|r |cff9a9a9a/ " .. part.q .. "|r")
-            local srcText = part.src == "crafted" and "if you craft it" or part.src == "ah" and "auction" or part.src == "manual" and "your price" or part.src or ""
-            r.cols[2]:SetText(part.unit and (ns.Money(part.unit, false, true) .. " |cff777777" .. srcText .. "|r") or "|cffff9933no price|r")
+            local srcText = part.src == "farmed" and "soulbound: farm it" or part.src == "crafted" and "if you craft it" or part.src == "ah" and "auction" or part.src == "manual" and "your price" or part.src or ""
+            r.cols[2]:SetText(part.src == "farmed" and ("|cff9a9a9a" .. srcText .. "|r") or part.unit and (ns.Money(part.unit, false, true) .. " |cff777777" .. srcText .. "|r") or "|cffff9933no price|r")
             r.cols[4]:SetText(info.where and ((ns.UI.HOW_COLOR and ns.UI.HOW_COLOR[info.how] or "") .. info.label .. "|r |cff9a9a9a" .. info.where .. "|r") or "|cff6f6f6f-|r")
             r.farm:SetShown(have < part.q and ns.Materials:IsFarmable(part.id, info))
             r:Show()
@@ -1042,7 +1046,11 @@ function L:FillDetail()
             rows[3] = { "Wear limit", "1 piece; 2 with the Rousing Seed Pod (Revered)" .. (tierPlan.secondSlot and ("  " .. ns.Good("you're Revered")) or "") }
             supply = nil
         end
-        if supply then rows[#rows + 1] = { "Market", supply } end
+        if supply then
+            local perDay, known = ns.Market:GoldPerDay(rec.out, est.profit)
+            if known and perDay then supply = supply .. "   |cff9a9a9ayours:|r " .. ns.Good("~" .. ns.Money(perDay, true, true) .. " a day") end
+            rows[#rows + 1] = { "Market", supply }
+        end
         local real = rec.out and ns.Market:RealProfit(rec.out)
         if real then
             rows[#rows + 1] = { "Your sales |cff9a9a9a(" .. real.sold .. " sold)|r",

@@ -401,11 +401,13 @@ SlashCmdList.ARTISANLEDGER = function(msg)
         end
         if amount == "clear" then
             ns.db.prices.manual[itemID] = nil
+            ns.PricesChanged()
             ns.Print("Manual price cleared for", select(2, ns.ItemInfo(itemID)) or itemID)
         else
             local copper = ns.ParseMoney(amount)
             if not copper then ns.Print("Couldn't read that amount. Try 1g20s or 35s.") return end
             ns.db.prices.manual[itemID] = copper
+            ns.PricesChanged()
             ns.Print("Manual price for", select(2, ns.ItemInfo(itemID)) or itemID, "=", ns.Money(copper))
         end
         ns.UI:Refresh()
@@ -416,12 +418,14 @@ SlashCmdList.ARTISANLEDGER = function(msg)
         if not id then ns.Print("Do the enchant (or other no-item craft) once first, then set its value.") return end
         if not copper then ns.Print("Usage: /al service 50s   (what you charge for it)") return end
         ns.db.prices.manual[-id] = copper
+        ns.PricesChanged()
         ns.Print("Value of", ns.db.recipes[id] and ns.db.recipes[id].n or id, "set to", ns.Money(copper))
         ns.UI:Refresh()
     elseif cmd == "cut" then
         local pct = tonumber(rest)
         if pct and pct >= 0 and pct < 100 then
             ns.db.settings.ahCut = pct / 100
+            ns.PricesChanged()
             ns.Print("Auction house cut set to " .. pct .. "%")
         else
             ns.Print("Usage: /al cut 5   (percent)")
