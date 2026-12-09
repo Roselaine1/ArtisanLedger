@@ -2098,4 +2098,42 @@ do
     ns.db.settings.ahCut = 0.05
     L.state.filter = "profit"
 end
+
+-- ===== 2.15.0: learning from your own disenchants
+do
+    local DE = ns.Disenchant
+    ns.db.settings.ahCut = 0
+    ns.db.deStats = nil
+    ns.PricesChanged()
+    local _, before = DE:Odds(9981, 0)
+    eq(before, 646, "from the tables alone")
+    -- you disenchant the cloak (it's locked in your bags while you cast) and get 1 Small Glowing Shard
+    C_Container = C_Container or {}
+    C_Container.GetContainerNumSlots = function(bag) return bag == 0 and 1 or 0 end
+    C_Container.GetContainerItemInfo = function(bag, slot) return { itemID = 9981, isLocked = true } end
+    GetNumLootItems = function() return 1 end
+    GetLootSlotLink = function() return "|Hitem:11138::|h[Small Glowing Shard]|h" end
+    GetLootSlotInfo = function() return 134400, "Small Glowing Shard", 1 end
+    for _ = 1, 10 do
+        fire("UNIT_SPELLCAST_START", "player", "cast", 13262)
+        fire("LOOT_READY")
+    end
+    local st = DE:Learned(9981)
+    eq(st and st.n, 10, "ten disenchants recorded for the group")
+    eq(st.out["11138:1"], 10, "each gave one shard")
+    -- loot from something else isn't counted
+    fire("LOOT_READY")
+    eq(DE:Learned(9981).n, 10, "only loot right after a disenchant counts")
+    -- half tables (6s 46c), half yours (20s): 13s 23c
+    local odds, avg, mine = DE:Odds(9981, 0)
+    eq(mine, 10, "based on ten of yours")
+    eq(avg, math.floor(646 / 2 + 2000 / 2), "your results pull the average")
+    eq(DE:Value(9981), avg, "bag tooltips use it too")
+    -- an interrupted cast forgets the item
+    fire("UNIT_SPELLCAST_START", "player", "cast", 13262)
+    fire("UNIT_SPELLCAST_INTERRUPTED", "player", "cast", 13262)
+    fire("LOOT_READY")
+    eq(DE:Learned(9981).n, 10, "interrupted: nothing recorded")
+    ns.db.settings.ahCut = 0.05
+end
 realPrint("ALL WIDGET TESTS PASSED\n")

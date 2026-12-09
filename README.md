@@ -12,6 +12,11 @@ Your settings and character data live in `WTF\...\SavedVariables`, not in this f
 
 Without GitHub Desktop: download `ArtisanLedger-v….zip` from the [latest release](https://github.com/Roselaine1/ArtisanLedger/releases/latest) and unzip it so the `ArtisanLedger` folder lands in `_forever_\Interface\AddOns`.
 
+## What's new in 2.15.0: disenchant odds learn from you
+
+- **Every disenchant you do is recorded:** which item went in (the one the game locks in your bags while you cast) and exactly what came out. Results are kept per group (quality, level band, weapon or armor), so disenchanting one level-28 green teaches the ledger about every level 26-30 green.
+- **The odds mix your results with the tables,** weighing yours more the more you do: after 10 disenchants in a group they count as much as the tables, after 30 three times as much. The DE tab and recipe page say how many of yours they're based on ("81% odds of beating the cost, 23 of your disenchants"), and bag tooltips and disenchant deals use the same numbers.
+
 ## What's new in 2.14.0: disenchanting for profit
 
 - **DE tab: crafts ranked by the odds that disenchanting them beats what they cost.** For every craft you know that can be disenchanted, the ledger works out each possible result (every dust, essence and shard amount, at its chance and today's auction price, after the cut), then shows the **odds** that one disenchant is worth more than the materials, and the **average profit**. Highest odds first. On Forever any enchanter can disenchant anything (no skill or level needed), so the tab shows as soon as any of your characters has Enchanting.

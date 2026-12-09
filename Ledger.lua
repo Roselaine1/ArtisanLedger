@@ -202,10 +202,10 @@ function L:ListData()
                 local est = ns.Recipes:Estimate(u.id)
                 if est and est.cost and ns.Disenchant:Outcomes(rec.out) then
                     local each = est.cost / math.max(1, est.qty or 1)
-                    local odds, avg = ns.Disenchant:Odds(rec.out, each)
+                    local odds, avg, mine = ns.Disenchant:Odds(rec.out, each)
                     if odds then
                         local can = ns.Disenchant:CanDisenchant(rec.out)
-                        out[#out + 1] = { de = true, id = u.id, rec = rec, est = est, odds = odds, deAvg = avg,
+                        out[#out + 1] = { de = true, id = u.id, rec = rec, est = est, odds = odds, deAvg = avg, mine = mine,
                             deProfit = math.floor((avg - each) * math.max(1, est.qty or 1)), canDE = can, can = canMake(rec), profName = u.profName }
                     end
                 end
@@ -1074,10 +1074,11 @@ function L:FillDetail()
         -- disenchanting it, if one of your characters can
         if rec.out and est.cost and #rows < 4 and ns.Disenchant:BestEnchanter() and ns.Disenchant:Outcomes(rec.out) then
             local each = est.cost / math.max(1, est.qty or 1)
-            local odds, avg = ns.Disenchant:Odds(rec.out, each)
+            local odds, avg, mine = ns.Disenchant:Odds(rec.out, each)
             if odds then
                 rows[#rows + 1] = { "Disenchant it", "~" .. ns.Money(avg, false, true) .. " each   "
-                    .. ((odds >= 0.5) and ns.GoodHex() or "|cffff9933") .. math.floor(odds * 100 + 0.5) .. "% odds|r |cff9a9a9aof beating the cost|r" }
+                    .. ((odds >= 0.5) and ns.GoodHex() or "|cffff9933") .. math.floor(odds * 100 + 0.5) .. "% odds|r |cff9a9a9aof beating the cost"
+                    .. ((mine or 0) > 0 and (", " .. mine .. " of your disenchants") or "") .. "|r" }
             end
         end
         if supply then
@@ -1491,7 +1492,7 @@ function L:Refresh(keep)
         elseif e and e.de then
             stripe(r, i)
             setIcon(r, e.rec.out, e.rec.icon)
-            r.name:SetText(qualityName(e.rec.out, e.rec.n))
+            r.name:SetText(qualityName(e.rec.out, e.rec.n) .. ((e.mine or 0) > 0 and (" |cff9a9a9a(" .. e.mine .. " yours)|r") or ""))
             r.cols[1]:SetText(ns.Profit(e.deProfit, true))
             local pct = math.floor(e.odds * 100 + 0.5)
             r.cols[2]:SetText((pct >= 75 and ns.GoodHex() or pct >= 50 and "|cffffd100" or "|cffff9933") .. pct .. "%|r")

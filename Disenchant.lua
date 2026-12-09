@@ -71,6 +71,11 @@ end
 function DE:Value(itemID)
     local outs, why = self:Outcomes(itemID)
     if not outs then return nil, why end
+    local learned = self:Learned(itemID)
+    if learned and learned.n > 0 then
+        local _, avg = self:Odds(itemID, 0)
+        if avg then return avg, false, outs end
+    end
     local total, missing = 0, false
     for _, o in ipairs(outs) do
         local p = ns.Prices:AH(o[1])
@@ -81,34 +86,69 @@ function DE:Value(itemID)
     return math.floor(total), missing, outs
 end
 
+-- Which group of the tables an item falls in: quality, level row, weapon or armor. Your own
+-- disenchant results are kept per group, so one Soul Dust from a level-28 green teaches the
+-- ledger about every level 26-30 green armor piece.
+function DE:Group(itemID)
+    local _, _, quality, ilvl, reqLevel, _, _, _, _, _, _, classID = (C_Item and C_Item.GetItemInfo or GetItemInfo)(itemID)
+    if not quality or not self:Outcomes(itemID) then return nil end
+    local level = (reqLevel and reqLevel > 0) and reqLevel or math.max(1, (ilvl or 1) - 5)
+    local r = rowFor(level)
+    return r and (quality .. ":" .. r[1] .. ":" .. (classID == 2 and "w" or "a")) or nil
+end
+
+-- Your recorded disenchants for an item's group: { n = casts, out = { ["id:qty,id:qty"] = count } }
+function DE:Learned(itemID)
+    local g = self:Group(itemID)
+    return g and ns.db.deStats and ns.db.deStats[g] or nil
+end
+
+DE.TRUST = 10 -- after this many of your own disenchants, they count as much as the tables
+
 -- Every result one disenchant can give, as { value (after the AH cut), chance }. Ranges like
--- "2-5 dust" are spread evenly over 2, 3, 4 and 5. Returns nil if a material has no price.
+-- "2-5 dust" are spread evenly over 2, 3, 4 and 5. Your own recorded disenchants are mixed in,
+-- weighing more the more you've done. Returns nil if a material has no price.
+-- Second return: how many of your own disenchants it's based on.
 function DE:Distribution(itemID)
     local outs = self:Outcomes(itemID)
     if not outs then return nil end
     local cut = 1 - ns.db.settings.ahCut
+    local learned = self:Learned(itemID)
+    local n = learned and learned.n or 0
+    local wTable = n > 0 and self.TRUST / (n + self.TRUST) or 1
     local dist = {}
     for _, o in ipairs(outs) do
         local p = ns.Prices:AH(o[1])
         if not p then return nil end
         local lo, hi = o[4] or o[3], o[5] or o[3]
-        local n = hi - lo + 1
-        for q = lo, hi do dist[#dist + 1] = { p * q * cut, o[2] / n } end
+        local k = hi - lo + 1
+        for q = lo, hi do dist[#dist + 1] = { p * q * cut, o[2] / k * wTable } end
     end
-    return dist
+    if n > 0 then
+        for combo, count in pairs(learned.out) do
+            local v = 0
+            for id, q in combo:gmatch("(%d+):(%d+)") do
+                local p = ns.Prices:AH(tonumber(id))
+                if not p then return nil end
+                v = v + p * tonumber(q) * cut
+            end
+            dist[#dist + 1] = { v, count / n * (1 - wTable) }
+        end
+    end
+    return dist, n
 end
 
 -- The odds that disenchanting beats `cost`, and the average value. For a craft making several
 -- items, pass the cost of one.
 function DE:Odds(itemID, cost)
-    local dist = self:Distribution(itemID)
+    local dist, n = self:Distribution(itemID)
     if not dist then return nil end
     local win, avg = 0, 0
     for _, d in ipairs(dist) do
         avg = avg + d[1] * d[2]
         if d[1] >= cost then win = win + d[2] end
     end
-    return math.min(1, win), math.floor(avg)
+    return math.min(1, win), math.floor(avg), n
 end
 
 -- The most you can pay and still have even (50%) odds of profit
@@ -365,3 +405,62 @@ for _, pair in ipairs({ { "MERCHANT_SHOW", "MERCHANT_CLOSED", "merchant" }, { "A
     ns.On(pair[1], function() busy[pair[3]] = true end)
     ns.On(pair[2], function() C_Timer.After(1, function() busy[pair[3]] = nil end) end)
 end
+
+------------------------------------------------------------------------
+-- Learning from your own disenchants
+------------------------------------------------------------------------
+local DISENCHANT = 13262
+local pending -- { group, t } between the cast and its loot
+
+-- The item being disenchanted is the one the game locks in your bags while you cast
+local function lockedItem()
+    local C = C_Container
+    if not (C and C.GetContainerNumSlots and C.GetContainerItemInfo) then return nil end
+    for bag = 0, (NUM_BAG_SLOTS or 4) do
+        for slot = 1, C.GetContainerNumSlots(bag) or 0 do
+            local info = C.GetContainerItemInfo(bag, slot)
+            if info and info.isLocked and info.itemID then return info.itemID end
+        end
+    end
+end
+
+function DE:CastStarted()
+    local id = lockedItem()
+    local g = id and self:Group(id)
+    pending = g and { group = g, item = id, t = time() } or nil
+end
+
+-- The loot window after a disenchant: record exactly what came out
+function DE:RecordLoot()
+    if not (pending and time() - pending.t <= 10) then return end
+    local n = GetNumLootItems and GetNumLootItems() or 0
+    local parts = {}
+    for i = 1, n do
+        local link = GetLootSlotLink and GetLootSlotLink(i)
+        local id = ns.ItemIDFromLink(link)
+        local _, _, qty = GetLootSlotInfo(i)
+        if id and (qty or 0) > 0 then parts[#parts + 1] = { id, qty } end
+    end
+    if #parts == 0 then return end
+    table.sort(parts, function(a, b) return a[1] < b[1] end)
+    local key = {}
+    for i, p in ipairs(parts) do key[i] = p[1] .. ":" .. p[2] end
+    key = table.concat(key, ",")
+    ns.db.deStats = ns.db.deStats or {}
+    local st = ns.db.deStats[pending.group]
+    if not st then st = { n = 0, out = {} } ns.db.deStats[pending.group] = st end
+    st.n = st.n + 1
+    st.out[key] = (st.out[key] or 0) + 1
+    pending = nil
+    if ns.PricesChanged then ns.PricesChanged() end
+end
+
+ns.On("UNIT_SPELLCAST_START", function(unit, _, spellID)
+    if unit == "player" and ns.Readable(spellID) and spellID == DISENCHANT then DE:CastStarted() end
+end)
+ns.On("UNIT_SPELLCAST_INTERRUPTED", function(unit, _, spellID)
+    if unit == "player" and ns.Readable(spellID) and spellID == DISENCHANT then pending = nil end
+end)
+ns.On("LOOT_READY", function() DE:RecordLoot() end)
+ns.On("LOOT_OPENED", function() DE:RecordLoot() end)
+
