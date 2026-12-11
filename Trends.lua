@@ -13,7 +13,7 @@ local GW, GH = 430, 210 -- graph size
 local DAY = 86400
 
 local f
-local state = { filter = "moves", period = 30, offset = 0, search = "", selected = nil }
+local state = { filter = "crafts", period = 30, offset = 0, search = "", selected = nil }
 
 local function M(c) return ns.Money(c, true, true) end
 
@@ -72,19 +72,36 @@ function Trends:Stats(itemID)
 end
 
 -- The items on the left, biggest moves first
+-- What your characters can make: [itemID] = character name (this character first)
+function Trends:MyCrafts()
+    local mine = {}
+    local function add(c)
+        for _, p in pairs(c.professions or {}) do
+            for rid in pairs(p.known or {}) do
+                local r = ns.db.recipes[rid]
+                if r and r.out and not mine[r.out] then mine[r.out] = c.fullName or c.name or "?" end
+            end
+        end
+    end
+    if ns.char then add(ns.char) end
+    for _, c in pairs(ns.db.characters or {}) do if type(c) == "table" and c ~= ns.char then add(c) end end
+    return mine
+end
+
 function Trends:Items()
     local out, outputs = {}, {}
     for _, r in pairs(ns.db.recipes) do if r.out then outputs[r.out] = true end end
+    local mine = self:MyCrafts()
     local q = (state.search or ""):lower()
     for id, h in pairs(ns.db.prices.history) do
         local n = 0 for _ in pairs(h) do n = n + 1 if n >= 2 then break end end
         if n >= 2 then
             local name = ns.ItemInfo(id) or ("item " .. id)
-            local okFilter = state.filter == "moves" or (state.filter == "crafts" and outputs[id]) or (state.filter == "mats" and not outputs[id])
+            local okFilter = state.filter == "moves" or (state.filter == "crafts" and mine[id]) or (state.filter == "mats" and not outputs[id])
                 or (state.filter == "signals")
             if okFilter and (q == "" or name:lower():find(q, 1, true)) then
                 local _, _, change = ns.Prices:Trend(id)
-                local e = { id = id, name = name, change = change or 0 }
+                local e = { id = id, name = name, change = change or 0, mine = mine[id] }
                 if state.filter == "signals" then
                     local st = self:Stats(id)
                     if st.signal then e.signal, e.change = st.signal, st.ratio out[#out + 1] = e end
@@ -94,7 +111,9 @@ function Trends:Items()
             end
         end
     end
+    -- what you can make first, then the biggest moves
     table.sort(out, function(a, b)
+        if (a.mine ~= nil) ~= (b.mine ~= nil) then return a.mine ~= nil end
         local x, y = math.abs(a.change), math.abs(b.change)
         if x ~= y then return x > y end
         return a.name < b.name
@@ -273,7 +292,7 @@ function Trends:Build()
     -- left: filters, search, list
     f.filters = {}
     local fx = 24
-    for _, fl in ipairs({ { "moves", "Moves", 62 }, { "signals", "Buy/sell", 70 }, { "crafts", "Crafts", 60 }, { "mats", "Materials", 72 } }) do
+    for _, fl in ipairs({ { "crafts", "You make", 70 }, { "moves", "All", 44 }, { "signals", "Buy/sell", 70 }, { "mats", "Materials", 72 } }) do
         local b = ns.UI.Button(f, fl[2], fl[3], 22)
         b.kind = "tab"
         b:SetPoint("TOPLEFT", fx, -50)
@@ -388,7 +407,7 @@ function Trends:Refresh()
             r.id = e.id
             local _, _, _, icon = ns.ItemInfo(e.id)
             r.icon:SetTexture(icon or (GetItemIconByID and GetItemIconByID(e.id)) or 134400)
-            r.name:SetText(e.name)
+            r.name:SetText((e.mine and "|cffffd100*|r " or "") .. e.name)
             if e.signal then
                 r.val:SetText(e.signal == "buy" and ("|cff60d080buy " .. math.floor(e.change * 100 - 0.5) .. "%|r")
                     or ("|cffffb050sell +" .. math.floor(e.change * 100 + 0.5) .. "%|r"))
@@ -402,7 +421,8 @@ function Trends:Refresh()
         end
     end
     f.count:SetText(#items == 0 and "No price history yet: scan the auction house a few days running."
-        or (#items .. " items" .. (state.filter == "moves" and ", 7-day change" or state.filter == "signals" and ", against the 30-day average" or "")))
+        or (#items .. " items" .. (state.filter == "signals" and ", against the 30-day average" or ", 7-day change")
+            .. (state.filter ~= "crafts" and ", |cffffd100*|r = you can make it" or "")))
     -- right side
     local id = state.selected
     if not id then
@@ -411,7 +431,8 @@ function Trends:Refresh()
     end
     local _, _, _, icon = ns.ItemInfo(id)
     f.icon:SetTexture(icon or (GetItemIconByID and GetItemIconByID(id)) or 134400)
-    f.name:SetText(ns.ItemInfo(id) or ("item " .. id))
+    local maker = self:MyCrafts()[id]
+    f.name:SetText((ns.ItemInfo(id) or ("item " .. id)) .. (maker and ("  |cff9a9a9a" .. maker .. " makes it|r") or ""))
     self:Draw(id)
     local s = self:Stats(id)
     local rows = {

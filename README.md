@@ -12,6 +12,11 @@ Your settings and character data live in `WTF\...\SavedVariables`, not in this f
 
 Without GitHub Desktop: download `ArtisanLedger-v….zip` from the [latest release](https://github.com/Roselaine1/ArtisanLedger/releases/latest) and unzip it so the `ArtisanLedger` folder lands in `_forever_\Interface\AddOns`.
 
+## What's new in 2.18.0: Trends puts what you can make first
+
+- Trends opens on **You make**: the items any of your characters can craft, biggest 7-day moves first. The item's heading says who makes it ("Rose Laine makes it").
+- In **All**, **Buy/sell** and **Materials**, what you can make is listed first and marked with a gold *.
+
 ## What's new in 2.17.0: PriceSync (web prices, like TSM's desktop app)
 
 - **PriceSync** keeps Umbral Market's prices for your auction house (US PvP Alliance) in the addon: every 10 minutes while WoW is running, every hour otherwise (Umbral Market reads Blizzard's data about once an hour). It's a plain script in `tools/PriceSync/`; it only downloads prices (data, never code) and writes them to `WebData.lua` in the addon folder.
