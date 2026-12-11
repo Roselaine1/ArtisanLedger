@@ -38,15 +38,54 @@ local function scuiPrice(itemID)
     if type(rec) == "table" and type(rec.m) == "number" and rec.m > 0 then return rec.m, (rec.d or 0) * 86400 end
 end
 
+-- Umbral Market's price (WebData.lua, written by PriceSync outside the game): market value, time
+local function webData()
+    local w = rawget(_G, "ArtisanLedgerWeb")
+    return type(w) == "table" and type(w.mkt) == "table" and w or nil
+end
+Prices.WebData = webData
+function Prices:Web(itemID)
+    local w = webData()
+    local v = w and w.mkt[itemID]
+    if type(v) == "number" and v > 0 then return v, w.ts or w.fetched or 0 end
+end
+
+-- The auction price: your own scan, unless Umbral Market's is more than an hour newer; then
+-- StealthCombatUI's; then Umbral Market's. Fourth value: "web" when it's Umbral Market's.
 function Prices:AH(itemID)
     local e = ns.db.prices.ah[itemID]
-    if e then return e.unit, isStale(e), e.t end
+    local wv, wt = self:Web(itemID)
+    if e and not (wv and wt > e.t + 3600) then return e.unit, isStale(e), e.t end
+    if wv and (not e or wt > e.t + 3600) then
+        return wv, (time() - wt) > ns.db.settings.maxPriceAgeDays * 86400, wt, "web"
+    end
     -- nothing of our own: use StealthCombatUI's price if it has one
     local m, t = scuiPrice(itemID)
     if m and not (ns.Recipes.IsPoisonItem and ns.Recipes.IsPoisonItem(itemID)) then
         local stale = (time() - t) > ns.db.settings.maxPriceAgeDays * 86400
         return m, stale, t
     end
+end
+
+-- At login: put the newest Umbral Market snapshot into your price history (once per snapshot),
+-- so the Trends graphs keep moving between your own scans
+function Prices:ImportWeb()
+    local w = webData()
+    if not (w and w.ts) or (ns.db.webImported or 0) >= w.ts then return 0 end
+    local n = 0
+    for id, v in pairs(w.mkt) do
+        if type(v) == "number" and v > 0 and self:IsTracked(id) then
+            local h = ns.db.prices.history[id]
+            if not h then h = {} ns.db.prices.history[id] = h end
+            local d = math.floor(w.ts / 86400)
+            if not h[d] or v < h[d] then h[d] = math.floor(v) end
+            self:RecordPoint(id, v, nil, w.ts)
+            n = n + 1
+        end
+    end
+    ns.db.webImported = w.ts
+    if ns.PricesChanged then ns.PricesChanged() end
+    return n
 end
 
 function Prices:VendorBuy(itemID)
@@ -210,15 +249,16 @@ end
 -- Per scan, for the items you track: the price each hour (last 3 days) and how many were listed
 -- each day, for the Trends graphs
 Prices.HOURLY_HOURS = 72
-function Prices:RecordPoint(itemID, unit, qty)
+function Prices:RecordPoint(itemID, unit, qty, at)
     if not (unit and unit > 0 and self:IsTracked(itemID)) then return end
     local P = ns.db.prices
     P.hourly = P.hourly or {}
     P.qty = P.qty or {}
-    local hr = math.floor(time() / 3600)
+    local hr = math.floor((at or time()) / 3600)
+    if hr <= math.floor(time() / 3600) - self.HOURLY_HOURS then return end
     local h = P.hourly[itemID]
     if not h then h = {} P.hourly[itemID] = h end
-    h[hr] = math.floor(unit)
+    if not at or not h[hr] then h[hr] = math.floor(unit) end
     h[hr - self.HOURLY_HOURS] = nil
     if qty then
         local q = P.qty[itemID]
@@ -544,7 +584,7 @@ local CHECK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:0|t "
 
 function Prices:AddTooltip(tooltip, itemID)
     local manual = self:Manual(itemID)
-    local ah, stale, t = self:AH(itemID)
+    local ah, stale, t, src = self:AH(itemID)
     local vendor = self:VendorBuy(itemID)
     local cmp = ns.Disenchant and ns.Disenchant:Compare(itemID, 1, false)
     local options = 0
@@ -579,8 +619,9 @@ function Prices:AddTooltip(tooltip, itemID)
     -- the prices behind it, in a quieter colour
     if manual then tooltip:AddDoubleLine("Your price", ns.Money(manual, true), 1, 0.82, 0, 1, 1, 1) end
     if ah then
-        tooltip:AddDoubleLine("Lowest auction, " .. shortAgo(t) .. (stale and " (old)" or ""), ns.Money(ah, true),
+        tooltip:AddDoubleLine((src == "web" and "Market value (Umbral Market), " or "Lowest auction, ") .. shortAgo(t) .. (stale and " (old)" or ""), ns.Money(ah, true),
             DIM[1], DIM[2], DIM[3], 1, 1, 1)
+        if src == "web" then tooltip:AddLine("Data by Umbral Market: umbralmarket.com/forever", DIM[1], DIM[2], DIM[3]) end
     end
     if vendor then tooltip:AddDoubleLine("Vendors sell it for", ns.Money(vendor, true), DIM[1], DIM[2], DIM[3], 1, 1, 1) end
     local _, avg, change = self:Trend(itemID)
@@ -590,6 +631,7 @@ function Prices:AddTooltip(tooltip, itemID)
 end
 function Prices:OnLogin()
     self:PruneHistory()
+    self:ImportWeb()
     if not (TooltipDataProcessor and Enum and Enum.TooltipDataType) then return end
     TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
         if tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip then return end

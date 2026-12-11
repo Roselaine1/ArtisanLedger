@@ -1,2 +1,5 @@
 Thumbs.db
 .DS_Store
+# written by PriceSync on your PC; Umbral Market asks that its data not be republished
+WebData.lua
+tools/PriceSync/PriceSync.log

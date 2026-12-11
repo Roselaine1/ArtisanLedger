@@ -12,6 +12,13 @@ Your settings and character data live in `WTF\...\SavedVariables`, not in this f
 
 Without GitHub Desktop: download `ArtisanLedger-v….zip` from the [latest release](https://github.com/Roselaine1/ArtisanLedger/releases/latest) and unzip it so the `ArtisanLedger` folder lands in `_forever_\Interface\AddOns`.
 
+## What's new in 2.17.0: PriceSync (web prices, like TSM's desktop app)
+
+- **PriceSync** keeps Umbral Market's prices for your auction house (US PvP Alliance) in the addon: every 10 minutes while WoW is running, every hour otherwise (Umbral Market reads Blizzard's data about once an hour). It's a plain script in `tools/PriceSync/`; it only downloads prices (data, never code) and writes them to `WebData.lua` in the addon folder.
+- **Install:** double-click `tools\PriceSync\Install-PriceSync.cmd` once. It starts with Windows and sits minimized in your taskbar as "Artisan Ledger PriceSync". **Remove:** `Uninstall-PriceSync.cmd`. Its log is `tools\PriceSync\PriceSync.log`.
+- **In game** (after a `/reload` or login): where Umbral Market's price is more than an hour newer than your own scan, or you have no scan of the item, the ledger uses it, and tooltips say "Market value (Umbral Market)". Each new snapshot also goes into your price history, so the Trends graphs keep moving between your own scans.
+- Data by Umbral Market: https://umbralmarket.com/forever. `WebData.lua` is never committed to GitHub (their terms ask that the data not be republished).
+
 ## What's new in 2.16.0: price trends with graphs
 
 - **A Trends window** (the **Trends** button at the top of the ledger, or More > Price trends). On the left: everything you craft or craft with that has price history, biggest 7-day moves first, with tabs for **Moves**, **Buy/sell** (only what's 20% or more off its 30-day average either way), **Crafts** and **Materials**, and a search box. Shift-click an item to search the AH.

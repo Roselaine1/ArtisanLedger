@@ -2189,4 +2189,33 @@ do
     eq(w.graph.tip._text ~= "", true, "hover value")
     w:Hide()
 end
+
+-- ===== 2.17.0: Umbral Market prices from PriceSync
+do
+    local P = ns.Prices
+    ns.db.prices.ah[9991] = { unit = 700, t = now - 7200, n = 5 }
+    ArtisanLedgerWeb = { source = "Umbral Market", house = "US pvp alliance", ts = now - 600, fetched = now, mkt = { [9991] = 820, [9993] = 55 } }
+    local v, stale, t, src = P:AH(9991)
+    eq(v, 820, "Umbral's price is an hour+ newer than your scan: used")
+    eq(src, "web", "marked as web")
+    ns.db.prices.ah[9991] = { unit = 700, t = now - 60, n = 5 }
+    v, _, _, src = P:AH(9991)
+    eq(v, 700, "your fresh scan wins") eq(src, nil, "your own")
+    v, _, _, src = P:AH(9993)
+    eq(v, 55, "no scan of your own: Umbral's") eq(src, "web", "web")
+    -- tooltip credits it
+    local lines = {}
+    local tt = { AddLine = function(_, t) lines[#lines + 1] = t end, AddDoubleLine = function(_, a) lines[#lines + 1] = a end }
+    P:AddTooltip(tt, 9993)
+    local all = table.concat(lines, "\n")
+    eq(all:find("Umbral Market", 1, true) ~= nil, true, "credit in the tooltip")
+    -- login import: once per snapshot, into the history the graphs use
+    ns.db.webImported = nil
+    P:MarkTrackedDirty()
+    local n = P:ImportWeb()
+    eq(n >= 1, true, "imported into history")
+    eq(ns.db.prices.history[9991][math.floor((now - 600) / 86400)] <= 820, true, "day's low kept")
+    eq(P:ImportWeb(), 0, "same snapshot isn't imported twice")
+    ArtisanLedgerWeb = nil
+end
 realPrint("ALL WIDGET TESTS PASSED\n")

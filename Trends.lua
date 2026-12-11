@@ -359,6 +359,11 @@ function Trends:Build()
     f.credit = ns.UI.Text(f, 10) f.credit:SetPoint("BOTTOMLEFT", 24, 22) f.credit:SetTextColor(0.55, 0.55, 0.55)
     f.credit:SetText("From your auction house scans. Hover the graph for any point.")
     f:SetScript("OnShow", function() Trends:Refresh() end)
+    local w = ns.Prices.WebData()
+    if w then
+        f.credit:SetText("From your scans and Umbral Market (" .. (w.house or "") .. ", " .. date("%b %d %H:%M", w.ts or 0)
+            .. "). Data by Umbral Market: umbralmarket.com/forever")
+    end
 end
 
 function Trends:ApplyTheme()
