@@ -352,7 +352,10 @@ function L:Build()
     f.more = button(f, "More...", 76, 24) f.more:SetPoint("RIGHT", f.opts, "LEFT", -6, 0) f.more.kind = "ghost"
     -- while the ledger is your crafting window: get Blizzard's window back for this visit
     f.trends = button(f, "Trends", 70, 24) f.trends:SetPoint("RIGHT", f.more, "LEFT", -6, 0) f.trends.kind = "ghost"
-    f.trends:SetScript("OnClick", function() ns.Trends:Toggle() end)
+    f.trends:SetScript("OnClick", function()
+        if ns.Trends then ns.Trends:Toggle()
+        else ns.Print("Price trends is a new file in this update: restart WoW (exit and start it again) to load it. /reload only reloads files the game already knew about.") end
+    end)
     f.blizz = button(f, "Blizzard window", 120, 24) f.blizz:SetPoint("RIGHT", f.trends, "LEFT", -6, 0) f.blizz.kind = "ghost"
     f.blizz:SetScript("OnClick", function() ns.Craft:UseBlizzard() end)
     f.blizz:HookScript("OnEnter", function(self)
@@ -1300,7 +1303,7 @@ end
 function L:MoreMenu()
     local items = { { label = "More views", isTitle = true },
         { label = "Your characters: levels, gold, professions", func = function() ns.Alts:Toggle() end },
-        { label = "Price trends: graphs of everything you craft or craft with", func = function() ns.Trends:Open() end } }
+        { label = "Price trends: graphs of everything you craft or craft with", func = function() if ns.Trends then ns.Trends:Open() else ns.Print("Restart WoW to load Price trends (new file).") end end } }
     for _, v in ipairs({
         { "log", "Crafts log: every craft's profit or loss" },
         { "gold", "Gold earned and spent" },
