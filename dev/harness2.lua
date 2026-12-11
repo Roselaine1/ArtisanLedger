@@ -143,7 +143,7 @@ ArtisanLedgerDB = { characters = { ["Player-Realm"] = { professions = { [1] = { 
                                    ["Player-1111-00FF00AA"] = { name = "Alt", professions = { [333] = { name = "Enchanting", known = {}, unknown = {} } }, log = {}, totals = { crafts = 2, cost = 100, value = 300 } } } }
 local registered
 Settings = { RegisterCanvasLayoutCategory = function(c, n) registered = n return {} end, RegisterAddOnCategory = function() end }
-for _, f in ipairs({ "Core.lua", "Themes.lua", "Prices.lua", "Recipes.lua", "Tracker.lua", "Market.lua", "RepData.lua", "Reputation.lua", "Tier.lua", "SourceData.lua", "ForeverDBData.lua", "Sources.lua", "Disenchant.lua", "Gold.lua", "Bank.lua", "Alts.lua", "Materials.lua", "Farm.lua", "Leveling.lua", "Skin.lua", "History.lua", "UI.lua", "Craft.lua", "Shopping.lua", "Deals.lua", "Mail.lua", "Ledger.lua", "Side.lua", "Anim.lua", "Options.lua", "Minimap.lua", "API.lua" }) do
+for _, f in ipairs({ "Core.lua", "Themes.lua", "Prices.lua", "Recipes.lua", "Tracker.lua", "Market.lua", "RepData.lua", "Reputation.lua", "Tier.lua", "SourceData.lua", "ForeverDBData.lua", "Sources.lua", "Disenchant.lua", "Gold.lua", "Bank.lua", "Alts.lua", "Materials.lua", "Farm.lua", "Leveling.lua", "Skin.lua", "History.lua", "UI.lua", "Craft.lua", "Shopping.lua", "Deals.lua", "Trends.lua", "Mail.lua", "Ledger.lua", "Side.lua", "Anim.lua", "Options.lua", "Minimap.lua", "API.lua" }) do
     assert(loadfile(dir .. f))("ArtisanLedger", ns)
 end
 local fire = function(e, ...) eventScripts(nil, e, ...) end
@@ -2135,5 +2135,58 @@ do
     fire("LOOT_READY")
     eq(DE:Learned(9981).n, 10, "interrupted: nothing recorded")
     ns.db.settings.ahCut = 0.05
+end
+
+-- ===== 2.16.0: price trends with graphs
+do
+    local T, P = ns.Trends, ns.Prices
+    local day = P.Today()
+    itemDB[9991] = { "Trend Silk", 10 }
+    ns.db.recipes[9990] = { n = "Trend Robe", prof = 197, out = 9992, qmin = 1, r = { { id = 9991, q = 2 } } }
+    ns.PricesChanged() P:MarkTrackedDirty()
+    -- a month of history: 10s, then down to 7s today
+    ns.db.prices.history[9991] = {}
+    for d = 1, 29 do ns.db.prices.history[9991][day - d] = 1000 end
+    ns.db.prices.history[9991][day] = 700
+    ns.db.prices.ah[9991] = { unit = 700, t = now, n = 5 }
+    -- scans record an hourly point and the listed quantity
+    P:RecordPoint(9991, 700, 120)
+    eq(#P:Hourly(9991), 1, "hourly point")
+    eq(P:QtyHistory(9991)[day], 120, "listed quantity")
+    P:RecordPoint(9991, 690, 80)
+    eq(P:QtyHistory(9991)[day], 120, "most listed that day is kept")
+    local s = T:Stats(9991)
+    eq(s.now, 700, "now")
+    eq(math.floor(s.avg30 + 0.5), 990, "30-day average")
+    eq(s.signal, "buy", "30% under: a buy signal")
+    eq(s.listed, 120, "listed today")
+    -- window: list, graph, stats
+    T:Open()
+    local w = _G.ArtisanLedgerTrends
+    eq(w._shown, true, "trends window opens")
+    local found
+    for _, r in ipairs(w.rows) do if r.id == 9991 then found = r end end
+    eq(found ~= nil, true, "item listed")
+    T:Open(9991)
+    eq(w.name._text, "Trend Silk", "selected item shown")
+    local shownLines = 0
+    for _, l in ipairs(w.graph.lines or {}) do if l._shown then shownLines = shownLines + 1 end end
+    eq(shownLines, 29, "30 days of points: 29 line segments")
+    eq(w.signal._text:find("under its 30-day average", 1, true) ~= nil, true, "buy signal text")
+    -- 3-day view: the hourly points
+    w.periods[1]._scripts.OnClick(w.periods[1])
+    shownLines = 0
+    for _, l in ipairs(w.graph.lines or {}) do if l._shown then shownLines = shownLines + 1 end end
+    eq(shownLines, 1, "one hourly point: a single mark")
+    -- buy/sell filter lists it
+    w.filters[2]._scripts.OnClick(w.filters[2])
+    found = nil
+    for _, r in ipairs(w.rows) do if r.id == 9991 and r._shown then found = r end end
+    eq(found and found.val._text:find("buy", 1, true) ~= nil, true, "buy/sell filter")
+    -- hovering the graph shows a value
+    w.graph._scripts.OnEnter(w.graph)
+    w.graph._scripts.OnUpdate(w.graph)
+    eq(w.graph.tip._text ~= "", true, "hover value")
+    w:Hide()
 end
 realPrint("ALL WIDGET TESTS PASSED\n")

@@ -2,7 +2,7 @@
 ## Title: Artisan Ledger
 ## Notes: Tracks unlearned and reputation recipes and the profit or loss of every craft. Prices come from its own auction house scans and vendor visits; no auction addon needed. The window is styled and animated after your character's race.
 ## Author: Rose Laine
-## Version: 2.15.0
+## Version: 2.16.0
 ## X-License: GPL-3.0
 ## SavedVariables: ArtisanLedgerDB
 ## SavedVariablesPerCharacter: ArtisanLedgerCharDB
@@ -34,6 +34,7 @@ UI.lua
 Craft.lua
 Shopping.lua
 Deals.lua
+Trends.lua
 Mail.lua
 Ledger.lua
 Side.lua

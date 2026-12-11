@@ -351,7 +351,9 @@ function L:Build()
     f.opts:SetScript("OnClick", function() ns.Options:Toggle() end)
     f.more = button(f, "More...", 76, 24) f.more:SetPoint("RIGHT", f.opts, "LEFT", -6, 0) f.more.kind = "ghost"
     -- while the ledger is your crafting window: get Blizzard's window back for this visit
-    f.blizz = button(f, "Blizzard window", 120, 24) f.blizz:SetPoint("RIGHT", f.more, "LEFT", -6, 0) f.blizz.kind = "ghost"
+    f.trends = button(f, "Trends", 70, 24) f.trends:SetPoint("RIGHT", f.more, "LEFT", -6, 0) f.trends.kind = "ghost"
+    f.trends:SetScript("OnClick", function() ns.Trends:Toggle() end)
+    f.blizz = button(f, "Blizzard window", 120, 24) f.blizz:SetPoint("RIGHT", f.trends, "LEFT", -6, 0) f.blizz.kind = "ghost"
     f.blizz:SetScript("OnClick", function() ns.Craft:UseBlizzard() end)
     f.blizz:HookScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
@@ -1297,12 +1299,12 @@ end
 
 function L:MoreMenu()
     local items = { { label = "More views", isTitle = true },
-        { label = "Your characters: levels, gold, professions", func = function() ns.Alts:Toggle() end } }
+        { label = "Your characters: levels, gold, professions", func = function() ns.Alts:Toggle() end },
+        { label = "Price trends: graphs of everything you craft or craft with", func = function() ns.Trends:Open() end } }
     for _, v in ipairs({
         { "log", "Crafts log: every craft's profit or loss" },
         { "gold", "Gold earned and spent" },
         { "bags", "Bag values: vendor, auction or disenchant" },
-        { "market", "Price history" },
         { "rep", "Reputation recipes" },
         { "level", "Level up: cheapest route to 300" },
         { "mats", "Materials and farming routes" },

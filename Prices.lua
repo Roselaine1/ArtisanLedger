@@ -196,6 +196,52 @@ function Prices:PruneHistory()
         for d in pairs(h) do if d < cutoff then h[d] = nil end end
         if next(h) == nil then ns.db.prices.history[id] = nil end
     end
+    for id, h in pairs(ns.db.prices.qty or {}) do
+        for d in pairs(h) do if d < cutoff then h[d] = nil end end
+        if next(h) == nil then ns.db.prices.qty[id] = nil end
+    end
+    local hcut = math.floor(time() / 3600) - self.HOURLY_HOURS
+    for id, h in pairs(ns.db.prices.hourly or {}) do
+        for hr in pairs(h) do if hr < hcut then h[hr] = nil end end
+        if next(h) == nil then ns.db.prices.hourly[id] = nil end
+    end
+end
+
+-- Per scan, for the items you track: the price each hour (last 3 days) and how many were listed
+-- each day, for the Trends graphs
+Prices.HOURLY_HOURS = 72
+function Prices:RecordPoint(itemID, unit, qty)
+    if not (unit and unit > 0 and self:IsTracked(itemID)) then return end
+    local P = ns.db.prices
+    P.hourly = P.hourly or {}
+    P.qty = P.qty or {}
+    local hr = math.floor(time() / 3600)
+    local h = P.hourly[itemID]
+    if not h then h = {} P.hourly[itemID] = h end
+    h[hr] = math.floor(unit)
+    h[hr - self.HOURLY_HOURS] = nil
+    if qty then
+        local q = P.qty[itemID]
+        if not q then q = {} P.qty[itemID] = q end
+        local d = today()
+        if not q[d] or qty > q[d] then q[d] = qty end
+    end
+end
+
+-- Sorted { hour, price } for the last `hours` hours
+function Prices:Hourly(itemID, hours)
+    local h = ns.db.prices.hourly and ns.db.prices.hourly[itemID]
+    if not h then return {} end
+    local from = math.floor(time() / 3600) - (hours or self.HOURLY_HOURS) + 1
+    local out = {}
+    for hr, p in pairs(h) do if hr >= from then out[#out + 1] = { hr, p } end end
+    table.sort(out, function(a, b) return a[1] < b[1] end)
+    return out
+end
+
+-- Listed quantity by day: [day] = most seen that day
+function Prices:QtyHistory(itemID)
+    return ns.db.prices.qty and ns.db.prices.qty[itemID] or {}
 end
 
 -- Poisons are never priced. Full scans use the fast list of known poison items; single
@@ -350,7 +396,10 @@ local function processScan()
         end
         for itemID, list in pairs(buckets) do
             if not isPoison(itemID) then
-                recordAH(itemID, marketPrice(list), #list)
+                local unit = marketPrice(list)
+                recordAH(itemID, unit, #list)
+                local q = 0 for _, b in ipairs(list) do q = q + (b[2] or 1) end
+                Prices:RecordPoint(itemID, unit, q)
                 items = items + 1
             end
         end

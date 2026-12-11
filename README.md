@@ -12,6 +12,13 @@ Your settings and character data live in `WTF\...\SavedVariables`, not in this f
 
 Without GitHub Desktop: download `ArtisanLedger-v….zip` from the [latest release](https://github.com/Roselaine1/ArtisanLedger/releases/latest) and unzip it so the `ArtisanLedger` folder lands in `_forever_\Interface\AddOns`.
 
+## What's new in 2.16.0: price trends with graphs
+
+- **A Trends window** (the **Trends** button at the top of the ledger, or More > Price trends). On the left: everything you craft or craft with that has price history, biggest 7-day moves first, with tabs for **Moves**, **Buy/sell** (only what's 20% or more off its 30-day average either way), **Crafts** and **Materials**, and a search box. Shift-click an item to search the AH.
+- **The graph:** the price over **3 days** (every scan, by the hour), **30 days** or **120 days** (the day's low), the 30-day average as a faint line, and how many were listed each day as blue bars along the bottom. Hover anywhere on it for the date and price.
+- **Under it:** now, 24-hour and 7-day change, 7- and 30-day averages, the 30-day range, how many are listed and how many sell a day, and a plain call: cheap (a good time to buy), expensive (a good time to sell) or normal.
+- Each scan now also keeps the hourly price for 3 days and the listed quantity for 120 days for these items; your existing history (up to 19 days for 1,186 items) shows straight away.
+
 ## What's new in 2.15.0: disenchant odds learn from you
 
 - **Every disenchant you do is recorded:** which item went in (the one the game locks in your bags while you cast) and exactly what came out. Results are kept per group (quality, level band, weapon or armor), so disenchanting one level-28 green teaches the ledger about every level 26-30 green.
