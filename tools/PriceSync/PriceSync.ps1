@@ -1,7 +1,7 @@
 # Artisan Ledger PriceSync
 #
-# Keeps Artisan Ledger's web prices up to date while it runs: every 10 minutes while WoW is
-# running, every hour otherwise. Each time it downloads Umbral Market's price list for your auction
+# Keeps Artisan Ledger's web prices up to date while it runs: every hour, but never while WoW is
+# running (Rose, 2026-12-16). It updates within a minute or so of WoW closing. Each time it downloads Umbral Market's price list for your auction
 # house (a JSON file of item IDs and prices - data, never code), turns it into WebData.lua in the
 # addon's folder, and the game reads it at login or /reload.
 #
@@ -94,10 +94,14 @@ function Sync-Prices {
 
 Write-Log "Started: $Region $RealmType $Faction -> $OutFile"
 while ($true) {
+    # No downloads or price work while WoW is open: just look once a minute whether it has closed.
+    $paused = $false
+    while (-not $Once -and (Get-Process -Name 'Wow*' -ErrorAction SilentlyContinue)) {
+        if (-not $paused) { Write-Log 'Paused while WoW is running'; $paused = $true }
+        Start-Sleep -Seconds 60
+    }
     try { Write-Log ('Updated: ' + (Sync-Prices)) }
     catch { Write-Log ('Could not update: ' + $_.Exception.Message) }
     if ($Once) { break }
-    $inGame = Get-Process -Name 'Wow*' -ErrorAction SilentlyContinue
-    $minutes = if ($inGame) { 10 } else { 60 }
-    Start-Sleep -Seconds ($minutes * 60)
+    Start-Sleep -Seconds 3600
 }
