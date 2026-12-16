@@ -2164,11 +2164,25 @@ do
     T:Open()
     local w = _G.ArtisanLedgerTrends
     eq(w._shown, true, "trends window opens")
+    w.filters[2]._scripts.OnClick(w.filters[2]) -- All
     local found
     for _, r in ipairs(w.rows) do if r.id == 9991 then found = r end end
     eq(found ~= nil, true, "item listed")
+    w.filters[2]._scripts.OnClick(w.filters[2]) -- All
     T:Open(9991)
     eq(w.name._text, "Trend Silk", "selected item shown")
+    -- what you can make comes first
+    ns.db.prices.history[9992] = { [day - 1] = 5000, [day] = 5000 }
+    local knownBefore = ns.char.professions[197]
+    ns.char.professions[197] = { name = "Tailoring", skill = 200, known = { [9990] = true }, unknown = {} }
+    local items = T:Items()
+    eq(items[1].id, 9992, "All: what you can make comes first")
+    eq(items[1].mine ~= nil, true, "marked as yours")
+    w.filters[1]._scripts.OnClick(w.filters[1]) -- You make
+    items = T:Items()
+    eq(#items, 1, "You make: only what you can make")
+    w.filters[2]._scripts.OnClick(w.filters[2])
+    ns.char.professions[197] = knownBefore
     local shownLines = 0
     for _, l in ipairs(w.graph.lines or {}) do if l._shown then shownLines = shownLines + 1 end end
     eq(shownLines, 29, "30 days of points: 29 line segments")
@@ -2179,7 +2193,7 @@ do
     for _, l in ipairs(w.graph.lines or {}) do if l._shown then shownLines = shownLines + 1 end end
     eq(shownLines, 1, "one hourly point: a single mark")
     -- buy/sell filter lists it
-    w.filters[2]._scripts.OnClick(w.filters[2])
+    w.filters[3]._scripts.OnClick(w.filters[3])
     found = nil
     for _, r in ipairs(w.rows) do if r.id == 9991 and r._shown then found = r end end
     eq(found and found.val._text:find("buy", 1, true) ~= nil, true, "buy/sell filter")

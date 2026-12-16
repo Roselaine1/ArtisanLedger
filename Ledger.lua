@@ -981,14 +981,33 @@ function L:LayoutDetail(learn)
     d.learnText:ClearAllPoints() d.learnText:SetPoint("TOPLEFT", d.learnSec, "BOTTOMLEFT", 10, -10) d.learnText:SetWidth(pw - 20)
     d.learnText:SetShown(learn and true or false)
     -- action row at the bottom of the pane
-    d.craft1:ClearAllPoints() d.craft1:SetPoint("BOTTOMLEFT", 0, 0)
+    d.craft1:ClearAllPoints() d.craft1:SetPoint("BOTTOMLEFT", 0, 8)
     d.craftAll:ClearAllPoints() d.craftAll:SetPoint("LEFT", d.craft1, "RIGHT", 8, 0)
-    d.minus:ClearAllPoints() d.minus:SetPoint("LEFT", d.craftAll, "RIGHT", 24, 0)
+    self:PlaceQuantity(learn, pw)
     d.qtyText:ClearAllPoints() d.qtyText:SetPoint("LEFT", d.minus, "RIGHT", 0, 0)
     d.plus:ClearAllPoints() d.plus:SetPoint("LEFT", d.qtyText, "RIGHT", 0, 0)
     d.addList:ClearAllPoints() d.addList:SetPoint("LEFT", d.plus, "RIGHT", 6, 0)
     d.onList:ClearAllPoints() d.onList:SetPoint("BOTTOMLEFT", d.craft1, "TOPLEFT", 0, 8)
     d.status:ClearAllPoints() d.status:SetPoint("LEFT", d.addList, "RIGHT", 12, 0) d.status:SetPoint("RIGHT", 0, 0)
+end
+
+-- The quantity and "Add to shopping list" go right after the craft button, or at the left edge
+-- when there's no craft button (recipes to learn); the add button takes what width is left
+function L:PlaceQuantity(learn, pw)
+    local d = f.detail
+    pw = pw or f.pane:GetWidth() or 0
+    d.minus:ClearAllPoints()
+    local used
+    if learn then
+        d.minus:SetPoint("BOTTOMLEFT", 0, 8)
+        used = 0
+    else
+        d.minus:SetPoint("LEFT", d.craft1, "RIGHT", 16, 0)
+        used = (d.craft1:GetWidth() or 246) + 16
+    end
+    local qtyW = (d.minus:GetWidth() or 26) * 2 + (d.qtyText:GetWidth() or 36) + 6
+    local room = pw - used - qtyW
+    d.addList:SetWidth(math.max(120, math.min(190, room)))
 end
 
 local DIFF_TEXT = {
