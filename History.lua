@@ -149,7 +149,7 @@ end
 function H:Draw()
     if not fr or not itemID then return end
     local t = theme()
-    local name, _, quality, icon = ns.ItemInfo(itemID)
+    local name, _, _, icon = ns.ItemInfo(itemID)
     fr.icon:SetTexture(icon or 134400)
     fr.title:SetText(name or ("Item " .. itemID))
 

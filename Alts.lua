@@ -23,7 +23,6 @@ local function snapshot()
     if ns.Readable(zone) and zone and zone ~= "" then c.zone = zone end
     c.lastSeen = time()
 end
-A.Snapshot = snapshot
 
 -- Your bags (0-4 and the reagent bag)
 function A:ScanBags()
@@ -140,7 +139,6 @@ local function ago(t)
     if d < 86400 then return math.floor(d / 3600) .. "h ago" end
     return math.floor(d / 86400) .. "d ago"
 end
-A.Ago = ago
 
 -- Item tooltip: who holds how many
 function A:AddTooltip(tooltip, itemID)

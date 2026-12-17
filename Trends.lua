@@ -265,7 +265,6 @@ local function pct(r)
     if p == 0 then return "|cff9a9a9a0%|r" end
     return (p > 0 and "|cff60d080+" or "|cffff7060") .. p .. "%|r"
 end
-Trends.Pct = pct
 
 function Trends:Build()
     if f then return end
@@ -334,7 +333,6 @@ function Trends:Build()
     f.icon = f:CreateTexture(nil, "ARTWORK") f.icon:SetSize(28, 28) f.icon:SetPoint("TOPLEFT", rx - 50, -48)
     f.name = ns.UI.Text(f, 15) f.name:SetPoint("LEFT", f.icon, "RIGHT", 8, 0) f.name:SetWidth(GW - 150)
     f.periods = {}
-    local px = 0
     for i, pd in ipairs({ { 3, "3 days" }, { 30, "30 days" }, { 120, "120 days" } }) do
         local b = ns.UI.Button(f, pd[2], 66, 22)
         b.kind = "tab"

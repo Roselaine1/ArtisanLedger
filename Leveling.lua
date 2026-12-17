@@ -124,7 +124,6 @@ local function findRecipe(prof, name)
     end
     return best
 end
-L.FindRecipe = findRecipe
 
 -- Known recipes that still give skill-ups, cheapest per expected skill point first
 function L:BestNow(profID, p)

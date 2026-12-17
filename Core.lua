@@ -90,7 +90,7 @@ function ns.PlayerFullName()
     local name, second = UnitName("player")
     if not (ns.Readable(name) and name) then return nil end
     if UnitFullName then
-        local n, r = UnitFullName("player")
+        local _, r = UnitFullName("player")
         if ns.Readable(r) and type(r) == "string" and r ~= "" then second = second or r end
     end
     local realm = GetRealmName and GetRealmName() or ""
@@ -160,7 +160,6 @@ end
 ------------------------------------------------------------------------
 -- Item helpers (C_Item first, global fallback)
 ------------------------------------------------------------------------
-local GetItemInfoFn = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 local GetItemCountFn = (C_Item and C_Item.GetItemCount) or GetItemCount
 
 function ns.ItemInfo(itemID)

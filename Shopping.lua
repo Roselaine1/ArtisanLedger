@@ -45,22 +45,10 @@ function Shop:AddItem(itemID, qty)
     self:Changed()
 end
 
-function Shop:SetItem(itemID, qty)
-    data().items[itemID] = (qty and qty > 0) and qty or nil
-    self:Changed()
-end
-
 function Shop:Clear()
     local d = data()
     wipe(d.recipes) wipe(d.items)
     self:Changed()
-end
-
-function Shop:IsEmpty()
-    local d = data()
-    if next(d.recipes) ~= nil or next(d.items) ~= nil then return false end
-    for _, items in pairs(d.external or {}) do if next(items) ~= nil then return false end end
-    return true
 end
 
 function Shop:RecipeCrafts(recipeID) return data().recipes[recipeID] end
@@ -184,14 +172,6 @@ local cur = { id = nil, state = "idle" }  -- the item being shopped right now
 Shop.cur = cur
 local ahOpen = false
 local skipped = {}
-
-local function isCommodity(itemID)
-    if C_AuctionHouse and C_AuctionHouse.GetItemCommodityStatus and Enum and Enum.ItemCommodityStatus then
-        local ok, st = pcall(C_AuctionHouse.GetItemCommodityStatus, itemID)
-        if ok and st == Enum.ItemCommodityStatus.Item then return false end
-    end
-    return true -- crafting materials are commodities in the modern auction house
-end
 
 local function priceSorts()
     local order = Enum and Enum.AuctionHouseSortOrder and Enum.AuctionHouseSortOrder.Price or 0
@@ -566,7 +546,6 @@ function Shop:BuildPanel()
     p.open:SetScript("OnClick", function() if ns.Ledger then ns.Ledger:Show() end end)
     p:Hide()
     panel = p
-    Shop.panel = p
     self:StylePanel()
     return p
 end

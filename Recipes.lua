@@ -204,7 +204,6 @@ end
 local cache, cacheT = {}, 0
 ns.dataVersion = 0
 function ns.PricesChanged() cache = {} ns.dataVersion = ns.dataVersion + 1 end
-Recipes.ClearEstimates = ns.PricesChanged
 
 -- Cost, value and profit of one craft at today's prices
 function Recipes:Estimate(recipeID, qtyOverride, depth, seen)
@@ -266,7 +265,6 @@ local function dedupe(list)
     for _, u in pairs(best) do out[#out + 1] = u end
     return out
 end
-Recipes.Dedupe = dedupe
 
 -- All known recipes for this character (deduplicated)
 -- Rogue poisons are not part of the ledger at all: never scanned, saved, priced or shown.

@@ -31,7 +31,6 @@ local FILTER_W = { profit = 84, known = 80, learn = 76 }
 ------------------------------------------------------------------------
 -- Little builders (themed via the old UI's helpers)
 ------------------------------------------------------------------------
-local function T() return ns.UI.theme or ns.Themes.list.Default end
 local function text(parent, size, justify) return ns.UI.Text(parent, size, justify) end
 local function button(parent, label, w, h) return ns.UI.Button(parent, label, w, h) end
 local K = function(s) return "|cffffd100" .. s .. "|r" end
@@ -171,7 +170,6 @@ local function levelProf()
         if ns.Leveling:HasRoute(id) then return id end
     end
 end
-L.LevelProf = levelProf
 
 local function levelTarget(profID)
     local t = ns.cdb.levelTarget and ns.cdb.levelTarget[profID]
@@ -183,7 +181,6 @@ local function levelTarget(profID)
     end
     return t or 300
 end
-L.LevelTarget = levelTarget
 
 function L:Guide()
     local prof = levelProf()
@@ -1382,7 +1379,6 @@ function L:ApplyTheme()
 end
 
 local function stripe(r, i)
-    local t = T()
     if i % 2 == 0 then r.bg:SetColorTexture(1, 1, 1, 0.025) else r.bg:SetColorTexture(0, 0, 0, 0) end
 end
 

@@ -74,7 +74,6 @@ local function usual(itemID, prev)
     local p = prev and prev[itemID]
     return p and p.unit
 end
-Deals.Usual = usual
 
 -- buckets[itemID] = { {unit, count}, ... } from the scan; prev[itemID] = { unit, t } before it
 function Deals:Find(buckets, prev)

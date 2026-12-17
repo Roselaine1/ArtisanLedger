@@ -192,7 +192,6 @@ function Farm:Active() return self.run end
 
 function Farm:Start(itemID)
     if self.run then self:Stop() end
-    local mapID, x, y = self:PlayerPos()
     self.run = { id = itemID, t0 = time(), count = 0, zones = {}, zoneStart = time(), zone = GetRealZoneText and GetRealZoneText() or "?" }
     self:Replan()
     if ns.UI and ns.UI.ShowFarmBar then ns.UI:ShowFarmBar() end

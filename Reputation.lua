@@ -26,7 +26,6 @@ local function norm(s)
     if not s then return "" end
     return (stripPrefix(s):lower():gsub("[^%w]", ""))
 end
-Rep.StripPrefix = stripPrefix
 Rep.Norm = norm
 
 ------------------------------------------------------------------------

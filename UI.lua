@@ -75,15 +75,6 @@ UI.state = state
 local f -- main frame
 local function inCombat() return InCombatLockdown and InCombatLockdown() end
 
--- The spell that opens a profession's window (Mining's window is opened by Smelting)
-local function professionSpell(rec)
-    local p = rec and (ns.char.professions[rec.prof])
-    local name = p and p.name
-    if not name then return nil end
-    if name:lower() == "mining" then return "Smelting" end
-    return name
-end
-UI.ProfessionSpell = professionSpell
 
 ------------------------------------------------------------------------
 -- Small builders
@@ -849,7 +840,6 @@ local function stripe(r, detail)
     elseif (r.index or 1) % 2 == 0 then r.bg:SetColorTexture(t.rowAlt[1], t.rowAlt[2], t.rowAlt[3], t.rowAlt[4])
     else r.bg:SetColorTexture(0, 0, 0, 0) end
 end
-UI.Stripe = stripe
 
 function UI:ApplyRowColors()
     local t = self.theme
@@ -1495,7 +1485,6 @@ local function buildData(view)
     end
     return data
 end
-UI.BuildData = buildData
 
 ------------------------------------------------------------------------
 -- Rows
@@ -1509,7 +1498,6 @@ local function ago(t, bare)
     else s = math.floor(d / 86400) .. "d" end
     return bare and s or (s .. " ago")
 end
-UI.Ago = ago
 
 local function money(v) return ns.Money(v, false, true) end
 local function netText(v)
@@ -2877,12 +2865,6 @@ end
 ------------------------------------------------------------------------
 -- Profession window preview: profit of the selected recipe before you craft
 ------------------------------------------------------------------------
-function UI:StylePreview()
-    local t = self.theme or ns.Themes.list.Default
-    local p = self.preview
-    ns.Skin:Apply(p, t, self.themeKey)
-    p.title:SetTextColor(t.titleColor[1], t.titleColor[2], t.titleColor[3])
-end
 
 -- The recipe you click in Blizzard's profession window goes to the side panel
 function UI:UpdatePreview(recipeID)
@@ -2934,30 +2916,6 @@ function UI:RestorePosition()
     local pos = ns.cdb.window
     if pos and pos.p then f:SetPoint(pos.p, UIParent, pos.rp, pos.x, pos.y) else f:SetPoint("CENTER") end
     self:PlaceSecureOpen()
-end
-
--- Opened together with a profession window: show its recipes, optionally docked beside it
-function UI:OpenForCrafting(profID, dockTo)
-    self:Build()
-    state.tab, state.prof, state.offset = "recipes", profID, 0
-    state.lastView.prof = "recipes"
-    if dockTo then
-        f:ClearAllPoints()
-        f:SetPoint("TOPLEFT", dockTo, "TOPRIGHT", 8, 0)
-        self.docked = true
-    else
-        self:RestorePosition()
-    end
-    if not f:IsShown() then f:Show() end
-    self:Refresh()
-    self:PlaceSecureOpen()
-end
-
-function UI:CloseFromCrafting()
-    if f and f:IsShown() then
-        self.closingFromCraft = true
-        f:Hide()
-    end
 end
 
 function UI:OnBagsChanged()

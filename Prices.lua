@@ -380,7 +380,6 @@ local function selling()
     end
     return false
 end
-Prices.Selling = selling
 
 function Prices:CanFullScan()
     if not ahOpen then return false, "Open the auction house first." end
@@ -452,7 +451,6 @@ local function processScan()
             if not ok then geterrorhandler()(err) end
         end
         scanning = false
-        Prices.lastScanDone = time()
         Prices.scanStatus = ("Scanned %d auctions, %d items priced."):format(total, items)
         ns.Print(Prices.scanStatus)
         ns.UI:Refresh()

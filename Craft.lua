@@ -141,7 +141,6 @@ end)
 ------------------------------------------------------------------------
 -- Called by the ledger window
 ------------------------------------------------------------------------
-function C:IsReplacing() return replacing end
 
 -- You closed the ledger while it was your crafting window: close the profession too
 function C:OnLedgerHidden()
@@ -165,9 +164,6 @@ function C:UseBlizzard()
     end
 end
 
-function C:IsBlizzardHidden() return hidden end
-function C:ShowBlizzard() C:UseBlizzard() end
-function C:HideBlizzard() if replacing then hideBlizzard() end end
 
 -- 2.2: the ledger replaces the crafting window by default (you asked for it); switch back in Options
 function C:OnLogin()

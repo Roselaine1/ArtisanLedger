@@ -69,7 +69,6 @@ function Src:For(rec)
     if not rec then return nil end
     local repEntry = ns.Rep and ns.Rep:Lookup(rec.n)
     if repEntry then
-        local f = ns.RepData.factions[repEntry.fac]
         return "Rep " .. (ns.Rep.STANDING[repEntry.st] or ""), "rep", repEntry
     end
     local tr = ns.db.trainers[norm(rec.n)]

@@ -44,7 +44,6 @@ local function stacks(itemID)
     table.sort(out, function(a, b) return a.count < b.count end)
     return out
 end
-MH.Stacks = stacks
 
 local function freeAttachment()
     for i = 1, MAX_ATTACH do

@@ -85,7 +85,6 @@ local function spawn(o)
     p.ag:Stop()
     p.ag:Play()
 end
-Anim.Spawn = spawn
 
 local function clearParticles()
     for _, p in ipairs(pool) do
