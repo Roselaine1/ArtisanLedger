@@ -168,6 +168,5 @@ end
 -- 2.2: the ledger replaces the crafting window by default (you asked for it); switch back in Options
 function C:OnLogin()
     local s = ns.db.settings
-    s.craftModeV22 = true
     if s.craftMode == "replace" or s.craftMode == nil then s.craftMode = "dock" end
 end

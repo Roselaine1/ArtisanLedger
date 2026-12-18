@@ -523,3 +523,7 @@ Just push to `main`. Any push that changes the addon publishes a new release by 
 ## License
 
 Artisan Ledger is free software under the GNU General Public License v3.0 (see `LICENSE`). `ForeverDBData.lua` is generated from [ForeverDB](https://github.com/foreverfraddons/forever-db), also GPL-3.0, which merges QuestieDB, VMaNGOS, cMaNGOS, pfQuest, AllTheThings, LegacyForever and players' in-game recordings.
+
+## Code checks
+
+Every push runs `.github/workflows/checks.yml`: `python3 dev/checks/lua51_check.py .` (nothing newer than the game's Lua 5.1), `luacheck .` (unused variables and functions; settings in `.luacheckrc`) and `python3 dev/checks/dead_exports.py . dev` (functions shared between files that nothing calls). These files are copies: the one copy lives in StealthCombatUI's `shared/` folder, and `shared/sync.py` updates them here.

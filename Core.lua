@@ -262,7 +262,6 @@ end
 -- Event dispatcher
 ------------------------------------------------------------------------
 local frame = CreateFrame("Frame")
-ns.frame = frame
 local handlers = {}
 
 function ns.On(event, fn)

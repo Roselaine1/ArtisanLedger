@@ -159,7 +159,6 @@ function S:SetRecipe(recipeID, fromPanel)
         pcall(ns.Recipes.ReadRecipe, ns.Recipes, recipeID, ns.Recipes.currentProfession)
     end
     shown.recipe = recipeID
-    shown.fromPanel = fromPanel
     self:Refresh()
 end
 

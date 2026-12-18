@@ -114,12 +114,19 @@ function L:NetCost(recipeID)
     return net, est
 end
 
+-- The recipe for a route step, by name. Some names have more than one recipe id: take one this
+-- character knows, then one with a known output, then the lowest id (the same answer every time;
+-- table order differs between Lua versions, and it picked an unknown copy in the game's Lua).
 local function findRecipe(prof, name)
     local key = ns.Sources.Norm(name)
-    local best
+    local p = prof and ns.char and ns.char.professions and ns.char.professions[prof]
+    local known = p and p.known or {}
+    local function rank(id, rec) return (known[id] and 2 or 0) + (rec.out and 1 or 0) end
+    local best, bestRank
     for id, rec in pairs(ns.db.recipes) do
         if (not prof or rec.prof == prof) and not rec.dummy and ns.Sources.Norm(rec.n) == key then
-            if not best or (rec.out and not ns.db.recipes[best].out) then best = id end
+            local r = rank(id, rec)
+            if not best or r > bestRank or (r == bestRank and id < best) then best, bestRank = id, r end
         end
     end
     return best

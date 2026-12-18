@@ -33,7 +33,7 @@ Widget.__index = function(self, k)
         s._scripts[name] = prev and function(...) prev(...) fn(...) end or fn
     end end
     if k == "GetScript" then return function(s, name) return s._scripts[name] end end
-    if k == "GetChildren" then return function(s) return table.unpack(s._children) end end
+    if k == "GetChildren" then return function(s) return (table.unpack or unpack)(s._children) end end
     if k == "Show" then return function(s) s._shown = true if s._scripts.OnShow then s._scripts.OnShow(s) end end end
     if k == "Hide" then return function(s) s._shown = false if s._scripts.OnHide then s._scripts.OnHide(s) end end end
     if k == "IsShown" or k == "IsVisible" then return function(s) return s._shown end end
@@ -77,7 +77,7 @@ local itemDB = { [2589] = { "Linen Cloth", 13 }, [2570] = { "Linen Shirt", 30 },
 C_Item = {
     GetItemInfo = function(id)
         local d = itemDB[id] if not d then return nil end
-        if d.info then return table.unpack(d.info) end
+        if d.info then return (table.unpack or unpack)(d.info) end
         return d[1], "|Hitem:" .. id .. "|h[" .. d[1] .. "]|h", 1, 1, 1, "", "", 20, "", 134400, d[2], 0, 0, 0
     end,
     GetItemCount = function() return 0 end,

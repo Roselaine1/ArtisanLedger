@@ -127,7 +127,6 @@ function UI.OpenProfessionButton(parent, w, h)
     local b = button(parent, "Open", w, h, "SecureActionButtonTemplate,BackdropTemplate")
     b:RegisterForClicks("AnyUp", "AnyDown")
     b:SetAttribute("type", "spell")
-    b.openProfession = true
     -- point it at a profession (by name); returns false in combat, when it can't be changed
     function b:SetProfession(name)
         if InCombatLockdown and InCombatLockdown() then return false end
@@ -605,7 +604,6 @@ function UI:Build()
     f.filterBtn = dropdown(f, 156)
     f.filterBtn:SetPoint("LEFT", f.charBtn, "RIGHT", 6, 0)
     f.filterBtn:SetScript("OnClick", function(self) UI:OpenMenu(self, UI:FilterMenu()) end)
-    f.profBtn = f.filterBtn
 
     f.search = editBox(f, 120, CTRL_H, "Search...")
     f.search:SetPoint("TOPRIGHT", -M, TOOL_Y)
@@ -614,7 +612,6 @@ function UI:Build()
         state.offset = 0
         UI:Refresh()
     end)
-    f.searchHint = f.search.hint
 
     -- view switches for the current area (and the reputation filter on Reputation)
     f.tabs, f.segGroups = {}, {}
