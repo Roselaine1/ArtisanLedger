@@ -16,3 +16,5 @@
 /README.md export-ignore
 /CLAUDE.md export-ignore
 *.cmd text eol=crlf
+/.luacheckrc export-ignore
+/.deadexports-allow export-ignore
