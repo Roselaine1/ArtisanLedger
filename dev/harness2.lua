@@ -145,7 +145,7 @@ ArtisanLedgerDB = { characters = { ["Player-Realm"] = { professions = { [1] = { 
                                    ["Player-1111-00FF00AA"] = { name = "Alt", professions = { [333] = { name = "Enchanting", known = {}, unknown = {} } }, log = {}, totals = { crafts = 2, cost = 100, value = 300 } } } }
 local registered
 Settings = { RegisterCanvasLayoutCategory = function(c, n) registered = n return {} end, RegisterAddOnCategory = function() end }
-for _, f in ipairs({ "Core.lua", "Themes.lua", "Prices.lua", "Recipes.lua", "Tracker.lua", "Market.lua", "RepData.lua", "Reputation.lua", "Tier.lua", "SourceData.lua", "ForeverDBData.lua", "Sources.lua", "Disenchant.lua", "Gold.lua", "Bank.lua", "Alts.lua", "Materials.lua", "Farm.lua", "Leveling.lua", "Skin.lua", "History.lua", "UI.lua", "Craft.lua", "Shopping.lua", "Deals.lua", "Trends.lua", "Mail.lua", "Ledger.lua", "Side.lua", "Anim.lua", "Options.lua", "Minimap.lua", "API.lua" }) do
+for _, f in ipairs({ "Hidden.lua", "Core.lua", "Themes.lua", "Prices.lua", "Recipes.lua", "Tracker.lua", "Market.lua", "RepData.lua", "Reputation.lua", "Tier.lua", "SourceData.lua", "ForeverDBData.lua", "Sources.lua", "Disenchant.lua", "Gold.lua", "Bank.lua", "Alts.lua", "Materials.lua", "Farm.lua", "Leveling.lua", "Skin.lua", "History.lua", "UI.lua", "Craft.lua", "Shopping.lua", "Deals.lua", "Trends.lua", "Mail.lua", "Ledger.lua", "Side.lua", "Anim.lua", "Options.lua", "Minimap.lua", "API.lua" }) do
     assert(loadfile(dir .. f))("ArtisanLedger", ns)
 end
 local fire = function(e, ...) eventScripts(nil, e, ...) end

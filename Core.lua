@@ -56,16 +56,7 @@ end
 -- info can be "secret" and unreadable by addons)
 ------------------------------------------------------------------------
 function ns.Readable(v)
-    if v == nil then return false end
-    if canaccessvalue then
-        local ok, res = pcall(canaccessvalue, v)
-        if ok then return res end
-    end
-    if issecretvalue then
-        local ok, res = pcall(issecretvalue, v)
-        if ok then return not res end
-    end
-    return true
+    return v ~= nil and not ns.Hidden.Is(v)   -- (Hidden.lua: shared with the other addons)
 end
 
 -- Each character is keyed by its permanent GUID, so characters can never share a slot

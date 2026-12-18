@@ -27,7 +27,7 @@ local function login(name, second, guid, class)
     local scripts = {}
     CreateFrame = function() return { RegisterEvent = function() end, SetScript = function(_, k, fn) scripts[k] = fn end } end
     local ns = {}
-    for _, f in ipairs({ "Core.lua", "Themes.lua", "Prices.lua", "Recipes.lua", "Tracker.lua", "Bank.lua", "Leveling.lua",
+    for _, f in ipairs({ "Hidden.lua", "Core.lua", "Themes.lua", "Prices.lua", "Recipes.lua", "Tracker.lua", "Bank.lua", "Leveling.lua",
         "SourceData.lua", "ForeverDBData.lua", "RepData.lua", "Reputation.lua", "Sources.lua", "Materials.lua", "UI.lua", "Alts.lua" }) do
         assert(loadfile(dir .. f))("ArtisanLedger", ns)
     end

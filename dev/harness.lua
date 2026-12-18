@@ -43,7 +43,7 @@ CreateFrame = function()
 end
 
 local ns = {}
-for _, f in ipairs({ "Core.lua", "Themes.lua", "Prices.lua", "Recipes.lua", "Tracker.lua", "Bank.lua", "Leveling.lua", "Sources.lua", "UI.lua" }) do
+for _, f in ipairs({ "Hidden.lua", "Core.lua", "Themes.lua", "Prices.lua", "Recipes.lua", "Tracker.lua", "Bank.lua", "Leveling.lua", "Sources.lua", "UI.lua" }) do
     local chunk = assert(loadfile(dir .. f))
     chunk("ArtisanLedger", ns)
 end

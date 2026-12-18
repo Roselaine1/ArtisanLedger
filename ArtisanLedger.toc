@@ -9,6 +9,7 @@
 ## IconTexture: Interface\Icons\INV_Misc_Note_01
 ## AddonCompartmentFunc: ArtisanLedger_OnAddonCompartmentClick
 
+Hidden.lua
 Core.lua
 Themes.lua
 Prices.lua
