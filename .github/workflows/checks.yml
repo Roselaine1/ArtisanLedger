@@ -17,3 +17,5 @@ jobs:
         run: luacheck . -q
       - name: No shared functions that nothing calls
         run: python3 dev/checks/dead_exports.py . dev
+      - name: Test (for h in harness harness2 harness3; do lua5.1 dev/$h.lua; done)
+        run: for h in harness harness2 harness3; do lua5.1 dev/$h.lua; done

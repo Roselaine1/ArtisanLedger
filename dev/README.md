@@ -1,6 +1,6 @@
 # Developer tests
 
-Not loaded by the game. `lua5.1 dev/harness.lua` and `lua5.1 dev/harness2.lua` run the addon against a mock WoW API (they expect the addon at /home/claude/ArtisanLedger); `python3 dev/luacheck.py <addon folder>` lints it.
+Not loaded by the game. `lua5.1 dev/harness.lua` and `lua5.1 dev/harness2.lua` run the addon against a mock WoW API (they find the addon in the folder above dev, so they run from any clone); `python3 dev/luacheck.py <addon folder>` lints it.
 
 `lua5.1 dev/harness3.lua` checks Forever's character keys (no realm, shared first names) and the ForeverDB sources.
 

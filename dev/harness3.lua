@@ -1,5 +1,7 @@
 -- Forever character keys (no realm, shared first names) and ForeverDB recipe sources
-local dir = "/home/claude/ArtisanLedger/"
+-- the addon folder: the one this dev folder sits in, so it runs from any clone
+local dir = (arg and arg[0] or ""):match("^(.-)dev[/\\][^/\\]*$") or ""
+if dir == "" then dir = "./" end
 local now = 1000000
 time = function() return now end
 date = os.date
